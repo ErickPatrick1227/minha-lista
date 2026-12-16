@@ -3,14 +3,11 @@ package com.erick.appseries.config;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "app")
-public record AppProperties(Jwt jwt, String inviteCode, Cors cors, Tmdb tmdb, Refresh refresh) {
+public record AppProperties(Jwt jwt, Cors cors, Tmdb tmdb, Refresh refresh) {
 
     public AppProperties {
         if (jwt == null) {
             jwt = new Jwt(null, null);
-        }
-        if (inviteCode == null) {
-            inviteCode = "";
         }
         if (cors == null) {
             cors = new Cors(null);

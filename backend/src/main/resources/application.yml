@@ -26,8 +26,6 @@ app:
     # Em produção defina JWT_SECRET com um valor longo e aleatório.
     secret: ${JWT_SECRET:dev-only-secret-troque-em-producao-0123456789}
     expiration-days: ${JWT_EXPIRATION_DAYS:7}
-  # Sem INVITE_CODE definido, o cadastro fica fechado (403).
-  invite-code: ${INVITE_CODE:}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
   tmdb:
