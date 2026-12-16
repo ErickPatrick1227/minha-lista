@@ -53,8 +53,20 @@ public class TmdbClient {
         return search("/search/movie", query, page);
     }
 
-    public TmdbModels.SearchResponse trending() {
-        return get("/trending/all/week", baseParams(), TmdbModels.SearchResponse.class);
+    public TmdbModels.SearchResponse trending(String mediaType) {
+        return get("/trending/" + mediaType + "/week", baseParams(), TmdbModels.SearchResponse.class);
+    }
+
+    public TmdbModels.SearchResponse discoverTv(Map<String, String> extra) {
+        Map<String, String> params = baseParams();
+        params.putAll(extra);
+        return get("/discover/tv", params, TmdbModels.SearchResponse.class);
+    }
+
+    public TmdbModels.SearchResponse discoverMovie(Map<String, String> extra) {
+        Map<String, String> params = baseParams();
+        params.putAll(extra);
+        return get("/discover/movie", params, TmdbModels.SearchResponse.class);
     }
 
     public TmdbModels.TitleDetail tvDetail(Long tmdbId) {

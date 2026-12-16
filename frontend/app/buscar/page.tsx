@@ -49,7 +49,7 @@ export default function BuscarPage() {
         ))}
       </div>
 
-      {!query.trim() && <Suggestions title="Sugestões para começar" />}
+      {!query.trim() && <Suggestions title="Sugestões para começar" category={category} />}
       {loading && <Loading text="Buscando…" />}
       {!loading && error && <ErrorState message={error} />}
       {!loading && !error && results && results.length === 0 && (

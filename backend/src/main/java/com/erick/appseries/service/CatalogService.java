@@ -21,6 +21,7 @@ import com.erick.appseries.tmdb.TmdbClient;
 import com.erick.appseries.tmdb.TmdbModels;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -93,12 +94,24 @@ public class CatalogService {
     }
 
     @Transactional(readOnly = true)
-    public List<Dtos.TitleSummaryDto> suggestions() {
-        return tmdbClient.trending().safeResults().stream()
-                .map(item -> toSummary(item, null))
-                .filter(summary -> summary != null && summary.posterUrl() != null)
-                .limit(MAX_SEARCH_RESULTS)
-                .toList();
+    public List<Dtos.TitleSummaryDto> suggestions(Category category) {
+        List<Dtos.TitleSummaryDto> results = new ArrayList<>();
+        if (category == null) {
+            addSummaries(results, tmdbClient.trending("all").safeResults(), null, null);
+        } else if (category == Category.FILME) {
+            addSummaries(results, tmdbClient.trending("movie").safeResults(), category, MediaType.MOVIE);
+        } else if (category == Category.SERIE) {
+            addSummaries(results, tmdbClient.trending("tv").safeResults(), category, MediaType.TV);
+        } else if (category == Category.ANIME) {
+            addSummaries(results, tmdbClient.discoverTv(Map.of(
+                    "with_genres", "16", "sort_by", "popularity.desc")).safeResults(), category, MediaType.TV);
+            addSummaries(results, tmdbClient.discoverMovie(Map.of(
+                    "with_genres", "16", "sort_by", "popularity.desc")).safeResults(), category, MediaType.MOVIE);
+        } else if (category == Category.DORAMA) {
+            addSummaries(results, tmdbClient.discoverTv(Map.of(
+                    "with_origin_country", "KR", "sort_by", "popularity.desc")).safeResults(), category, MediaType.TV);
+        }
+        return results.stream().limit(MAX_SEARCH_RESULTS).toList();
     }
 
     public Dtos.TitleDetailDto detail(Long userId, MediaType mediaType, Long tmdbId) {
@@ -198,8 +211,24 @@ public class CatalogService {
         return tmdbClient.searchTv(term, page);
     }
 
+    private void addSummaries(List<Dtos.TitleSummaryDto> results,
+                              List<TmdbModels.SearchItem> items,
+                              Category category, MediaType fallback) {
+        for (TmdbModels.SearchItem item : items) {
+            Dtos.TitleSummaryDto summary = toSummary(item, category, fallback);
+            if (summary != null && summary.posterUrl() != null) {
+                results.add(summary);
+            }
+        }
+    }
+
     private Dtos.TitleSummaryDto toSummary(TmdbModels.SearchItem item, Category requestedCategory) {
-        MediaType mediaType = mediaTypeOf(item, requestedCategory);
+        return toSummary(item, requestedCategory, null);
+    }
+
+    private Dtos.TitleSummaryDto toSummary(TmdbModels.SearchItem item, Category requestedCategory,
+                                           MediaType fallback) {
+        MediaType mediaType = mediaTypeOf(item, requestedCategory, fallback);
         if (mediaType == null || item.id() == null) {
             return null;
         }
@@ -217,7 +246,8 @@ public class CatalogService {
                 GenreNames.namesFor(item.safeGenreIds()));
     }
 
-    private MediaType mediaTypeOf(TmdbModels.SearchItem item, Category requestedCategory) {
+    private MediaType mediaTypeOf(TmdbModels.SearchItem item, Category requestedCategory,
+                                  MediaType fallback) {
         if ("tv".equals(item.mediaType())) {
             return MediaType.TV;
         }
@@ -227,7 +257,10 @@ public class CatalogService {
         if (item.mediaType() != null) {
             return null;
         }
-        // search/tv e search/movie não trazem media_type.
+        // search/tv, search/movie e discover não trazem media_type.
+        if (fallback != null) {
+            return fallback;
+        }
         return requestedCategory == Category.FILME ? MediaType.MOVIE : MediaType.TV;
     }
 }

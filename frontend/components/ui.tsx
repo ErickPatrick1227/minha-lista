@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import type { CatalogItem } from "@/lib/types";
+import type { CatalogItem, Category, Stats } from "@/lib/types";
 import { CATEGORY_LABELS, titleHref } from "@/lib/types";
 
 export function Poster({ src, name, className = "poster" }: { src: string | null; name: string; className?: string }) {
@@ -63,16 +63,46 @@ export function TitleGrid({ items }: { items: CatalogItem[] }) {
   );
 }
 
-export function Suggestions({ title = "Em alta esta semana" }: { title?: string }) {
+export function Suggestions({ title = "Em alta esta semana", category = "" }:
+  { title?: string; category?: Category | "" }) {
   const [items, setItems] = useState<CatalogItem[]>([]);
   useEffect(() => {
-    api.suggestions().then(setItems).catch(() => setItems([]));
-  }, []);
+    let active = true;
+    api.suggestions(category)
+      .then((data) => { if (active) setItems(data); })
+      .catch(() => { if (active) setItems([]); });
+    return () => { active = false; };
+  }, [category]);
   if (items.length === 0) return null;
   return (
     <>
       <h2>{title}</h2>
       <TitleGrid items={items} />
     </>
+  );
+}
+
+function formatTime(minutes: number) {
+  if (!minutes) return "0 min";
+  const d = Math.floor(minutes / 1440), h = Math.floor((minutes % 1440) / 60), m = minutes % 60;
+  if (d) return `${d}d ${h}h`;
+  if (h) return `${h}h ${m ? `${m}min` : ""}`.trim();
+  return `${m} min`;
+}
+
+export function UserStats() {
+  const [stats, setStats] = useState<Stats | null>(null);
+  useEffect(() => {
+    api.stats().then(setStats).catch(() => setStats(null));
+  }, []);
+  if (!stats) return null;
+  return (
+    <section className="stats" aria-label="Suas estatísticas">
+      <div className="stat"><b>{stats.watchedEpisodes}</b><span>Episódios assistidos</span></div>
+      <div className="stat"><b>{stats.watchedMovies}</b><span>Filmes assistidos</span></div>
+      <div className="stat"><b>{formatTime(stats.totalMinutes)}</b><span>Tempo assistindo</span></div>
+      <div className="stat"><b>{stats.titlesInLibrary}</b><span>Títulos na biblioteca</span></div>
+      <div className="stat"><b>{stats.completedTitles}</b><span>Concluídos</span></div>
+    </section>
   );
 }

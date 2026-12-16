@@ -32,8 +32,9 @@ public class CatalogController {
     }
 
     @GetMapping("/suggestions")
-    public List<Dtos.TitleSummaryDto> suggestions() {
-        return catalogService.suggestions();
+    public List<Dtos.TitleSummaryDto> suggestions(
+            @RequestParam(name = "category", required = false) Category category) {
+        return catalogService.suggestions(category);
     }
 
     @GetMapping("/titles/{mediaType}/{tmdbId}")

@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, clearToken, errorMessage } from "@/lib/api";
 import type { User } from "@/lib/types";
-import { ErrorState, Loading } from "@/components/ui";
+import { ErrorState, Loading, UserStats } from "@/components/ui";
 
 export default function ConfigPage() {
   const router = useRouter();
@@ -51,6 +51,9 @@ export default function ConfigPage() {
       <h1>Configurações</h1>
       {error && <div className="alert" role="alert">{error}</div>}
       {notice && <div className="alert alert-ok" role="status">{notice}</div>}
+
+      <h2>Suas estatísticas</h2>
+      <UserStats />
 
       <section className="panel">
         <h2 style={{ marginTop: 0 }}>Sua conta</h2>
