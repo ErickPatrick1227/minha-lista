@@ -1,5 +1,9 @@
 "use client";
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { api } from "@/lib/api";
+import type { CatalogItem } from "@/lib/types";
+import { CATEGORY_LABELS, titleHref } from "@/lib/types";
 
 export function Poster({ src, name, className = "poster" }: { src: string | null; name: string; className?: string }) {
   const [failed, setFailed] = useState(false);
@@ -37,4 +41,38 @@ export function ProgressBar({ percent }: { percent: number }) {
   const p = Math.max(0, Math.min(100, Math.round(percent || 0)));
   return <div className="progress" role="progressbar" aria-valuenow={p} aria-valuemin={0} aria-valuemax={100}>
     <div className="progress-fill" style={{ width: `${p}%` }} /></div>;
+}
+
+export function TitleGrid({ items }: { items: CatalogItem[] }) {
+  return (
+    <div className="grid">
+      {items.map((item) => (
+        <Link key={`${item.mediaType}-${item.tmdbId}`} href={titleHref(item.mediaType, item.tmdbId)} className="card">
+          <Poster src={item.posterUrl} name={item.name} />
+          <div className="card-body">
+            <span className="badge">{CATEGORY_LABELS[item.category] || item.category}</span>
+            <div className="card-title" style={{ marginTop: 6 }}>{item.name}</div>
+            <div className="meta">
+              {item.year && <span>{item.year}</span>}
+              {item.voteAverage != null && item.voteAverage > 0 && <span className="vote">★ {item.voteAverage.toFixed(1)}</span>}
+            </div>
+          </div>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+export function Suggestions({ title = "Em alta esta semana" }: { title?: string }) {
+  const [items, setItems] = useState<CatalogItem[]>([]);
+  useEffect(() => {
+    api.suggestions().then(setItems).catch(() => setItems([]));
+  }, []);
+  if (items.length === 0) return null;
+  return (
+    <>
+      <h2>{title}</h2>
+      <TitleGrid items={items} />
+    </>
+  );
 }

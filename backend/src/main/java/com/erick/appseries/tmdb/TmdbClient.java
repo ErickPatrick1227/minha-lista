@@ -53,6 +53,10 @@ public class TmdbClient {
         return search("/search/movie", query, page);
     }
 
+    public TmdbModels.SearchResponse trending() {
+        return get("/trending/all/week", baseParams(), TmdbModels.SearchResponse.class);
+    }
+
     public TmdbModels.TitleDetail tvDetail(Long tmdbId) {
         Map<String, String> params = baseParams();
         params.put("append_to_response", "watch/providers");

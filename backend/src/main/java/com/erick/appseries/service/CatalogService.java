@@ -92,6 +92,15 @@ public class CatalogService {
         return results;
     }
 
+    @Transactional(readOnly = true)
+    public List<Dtos.TitleSummaryDto> suggestions() {
+        return tmdbClient.trending().safeResults().stream()
+                .map(item -> toSummary(item, null))
+                .filter(summary -> summary != null && summary.posterUrl() != null)
+                .limit(MAX_SEARCH_RESULTS)
+                .toList();
+    }
+
     public Dtos.TitleDetailDto detail(Long userId, MediaType mediaType, Long tmdbId) {
         Title title = resolveTitle(tmdbId, mediaType);
         List<Dtos.SeasonSummaryDto> seasons = seasonRepository.findByTitleOrderBySeasonNumberAsc(title).stream()

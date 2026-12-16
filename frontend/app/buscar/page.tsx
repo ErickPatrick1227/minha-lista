@@ -1,10 +1,8 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import type { CatalogItem, Category } from "@/lib/types";
-import { CATEGORY_LABELS, titleHref } from "@/lib/types";
-import { EmptyState, ErrorState, Loading, Poster } from "@/components/ui";
+import { EmptyState, ErrorState, Loading, Suggestions, TitleGrid } from "@/components/ui";
 
 const FILTERS: { value: Category | ""; label: string }[] = [
   { value: "", label: "Todos" }, { value: "SERIE", label: "Séries" },
@@ -51,29 +49,13 @@ export default function BuscarPage() {
         ))}
       </div>
 
-      {!query.trim() && <EmptyState title="O que você quer assistir?" text="Digite um nome acima para buscar no catálogo. Depois é só tocar no card para ver detalhes e adicionar à sua lista." />}
+      {!query.trim() && <Suggestions title="Sugestões para começar" />}
       {loading && <Loading text="Buscando…" />}
       {!loading && error && <ErrorState message={error} />}
       {!loading && !error && results && results.length === 0 && (
         <EmptyState title="Nada encontrado" text={`Não achamos nada para “${query.trim()}”${category ? " nessa categoria" : ""}. Confira a escrita ou tente outro filtro.`} />
       )}
-      {!loading && results && results.length > 0 && (
-        <div className="grid">
-          {results.map((item) => (
-            <Link key={`${item.mediaType}-${item.tmdbId}`} href={titleHref(item.mediaType, item.tmdbId)} className="card">
-              <Poster src={item.posterUrl} name={item.name} />
-              <div className="card-body">
-                <span className="badge">{CATEGORY_LABELS[item.category] || item.category}</span>
-                <div className="card-title" style={{ marginTop: 6 }}>{item.name}</div>
-                <div className="meta">
-                  {item.year && <span>{item.year}</span>}
-                  {item.voteAverage != null && item.voteAverage > 0 && <span className="vote">★ {item.voteAverage.toFixed(1)}</span>}
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
-      )}
+      {!loading && results && results.length > 0 && <TitleGrid items={results} />}
     </>
   );
 }

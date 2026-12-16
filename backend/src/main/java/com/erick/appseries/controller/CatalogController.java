@@ -31,6 +31,11 @@ public class CatalogController {
         return catalogService.search(query, category);
     }
 
+    @GetMapping("/suggestions")
+    public List<Dtos.TitleSummaryDto> suggestions() {
+        return catalogService.suggestions();
+    }
+
     @GetMapping("/titles/{mediaType}/{tmdbId}")
     public Dtos.TitleDetailDto detail(
             @AuthenticationPrincipal Long userId,

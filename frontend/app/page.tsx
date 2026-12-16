@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import type { ContinueWatching, Stats } from "@/lib/types";
 import { CATEGORY_LABELS, titleHref } from "@/lib/types";
-import { EmptyState, ErrorState, Loading, Poster, ProgressBar } from "@/components/ui";
+import { EmptyState, ErrorState, Loading, Poster, ProgressBar, Suggestions } from "@/components/ui";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 function formatTime(minutes: number) {
@@ -85,6 +85,7 @@ export default function HomePage() {
           ))}
         </div>
       )}
+      <Suggestions />
     </>
   );
 }

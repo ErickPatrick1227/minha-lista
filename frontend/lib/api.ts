@@ -61,6 +61,7 @@ export const api = {
     const qs = params.toString();
     return request<CatalogItem[]>(`/catalog/search${qs ? `?${qs}` : ""}`);
   },
+  suggestions: () => request<CatalogItem[]>("/catalog/suggestions"),
   title: (mediaType: MediaType, tmdbId: number) =>
     request<TitleDetail>(`/catalog/titles/${mediaPath(mediaType)}/${tmdbId}`),
   season: (tmdbId: number, season: number) =>
