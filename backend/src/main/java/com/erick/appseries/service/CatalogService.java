@@ -1,0 +1,224 @@
+package com.erick.appseries.service;
+
+import com.erick.appseries.domain.Category;
+import com.erick.appseries.domain.Episode;
+import com.erick.appseries.domain.LibraryEntry;
+import com.erick.appseries.domain.MediaType;
+import com.erick.appseries.domain.Season;
+import com.erick.appseries.domain.Title;
+import com.erick.appseries.dto.Dtos;
+import com.erick.appseries.exception.ApiException;
+import com.erick.appseries.exception.TmdbException;
+import com.erick.appseries.repository.EpisodeRepository;
+import com.erick.appseries.repository.LibraryEntryRepository;
+import com.erick.appseries.repository.SeasonRepository;
+import com.erick.appseries.repository.TitleRepository;
+import com.erick.appseries.repository.WatchedEpisodeRepository;
+import com.erick.appseries.tmdb.CategoryClassifier;
+import com.erick.appseries.tmdb.GenreNames;
+import com.erick.appseries.tmdb.ImageUrls;
+import com.erick.appseries.tmdb.TmdbClient;
+import com.erick.appseries.tmdb.TmdbModels;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional
+public class CatalogService {
+
+    private static final Logger log = LoggerFactory.getLogger(CatalogService.class);
+    private static final int MAX_SEARCH_RESULTS = 20;
+    private static final int MAX_SEARCH_PAGES = 3;
+
+    private final TmdbClient tmdbClient;
+    private final TitleCacheService titleCacheService;
+    private final CategoryClassifier categoryClassifier;
+    private final TitleRepository titleRepository;
+    private final SeasonRepository seasonRepository;
+    private final EpisodeRepository episodeRepository;
+    private final LibraryEntryRepository libraryEntryRepository;
+    private final WatchedEpisodeRepository watchedEpisodeRepository;
+    private final LibraryEntryMapper libraryEntryMapper;
+
+    public CatalogService(TmdbClient tmdbClient,
+                          TitleCacheService titleCacheService,
+                          CategoryClassifier categoryClassifier,
+                          TitleRepository titleRepository,
+                          SeasonRepository seasonRepository,
+                          EpisodeRepository episodeRepository,
+                          LibraryEntryRepository libraryEntryRepository,
+                          WatchedEpisodeRepository watchedEpisodeRepository,
+                          LibraryEntryMapper libraryEntryMapper) {
+        this.tmdbClient = tmdbClient;
+        this.titleCacheService = titleCacheService;
+        this.categoryClassifier = categoryClassifier;
+        this.titleRepository = titleRepository;
+        this.seasonRepository = seasonRepository;
+        this.episodeRepository = episodeRepository;
+        this.libraryEntryRepository = libraryEntryRepository;
+        this.watchedEpisodeRepository = watchedEpisodeRepository;
+        this.libraryEntryMapper = libraryEntryMapper;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Dtos.TitleSummaryDto> search(String query, Category category) {
+        if (query == null || query.isBlank()) {
+            throw ApiException.badRequest("Informe um termo de busca.");
+        }
+        String term = query.trim();
+        List<Dtos.TitleSummaryDto> results = new ArrayList<>();
+        int maxPages = category == null ? 1 : MAX_SEARCH_PAGES;
+        for (int page = 1; page <= maxPages && results.size() < MAX_SEARCH_RESULTS; page++) {
+            TmdbModels.SearchResponse response = searchPage(term, category, page);
+            for (TmdbModels.SearchItem item : response.safeResults()) {
+                Dtos.TitleSummaryDto summary = toSummary(item, category);
+                if (summary != null) {
+                    results.add(summary);
+                    if (results.size() >= MAX_SEARCH_RESULTS) {
+                        break;
+                    }
+                }
+            }
+            if (response.totalPages() == null || page >= response.totalPages()) {
+                break;
+            }
+        }
+        return results;
+    }
+
+    public Dtos.TitleDetailDto detail(Long userId, MediaType mediaType, Long tmdbId) {
+        Title title = resolveTitle(tmdbId, mediaType);
+        List<Dtos.SeasonSummaryDto> seasons = seasonRepository.findByTitleOrderBySeasonNumberAsc(title).stream()
+                .map(season -> new Dtos.SeasonSummaryDto(
+                        season.getSeasonNumber(), season.getName(), season.getEpisodeCount(),
+                        season.getAirDate(), season.getPosterUrl()))
+                .toList();
+        Dtos.NextEpisodeDto nextEpisode = title.getNextSeasonNumber() == null
+                ? null
+                : new Dtos.NextEpisodeDto(
+                        title.getNextSeasonNumber(), title.getNextEpisodeNumber(),
+                        title.getNextEpisodeName(), title.getNextAirDate());
+        Dtos.LibraryEntryDto library = libraryEntryRepository.findByUserIdAndTitleId(userId, title.getId())
+                .map(entry -> libraryEntryMapper.toDto(entry, libraryEntryMapper.watchedCountsByTitle(userId)))
+                .orElse(null);
+        return new Dtos.TitleDetailDto(
+                title.getTmdbId(), title.getMediaType(), title.getCategory(), title.getName(),
+                title.getOriginalName(), title.getPosterUrl(), title.getBackdropUrl(), title.getOverview(),
+                title.getReleaseYear(), title.getVoteAverage(), titleCacheService.readGenres(title),
+                title.getStatus(), title.getNumberOfSeasons(), title.getNumberOfEpisodes(),
+                title.getRuntimeMinutes(), seasons, nextEpisode,
+                titleCacheService.providersDto(title), library);
+    }
+
+    public Dtos.SeasonDetailDto season(Long userId, Long tmdbId, int seasonNumber) {
+        Title title = resolveTitle(tmdbId, MediaType.TV);
+        Set<Integer> watched = watchedEpisodeRepository.findByUserIdAndTitleId(userId, title.getId()).stream()
+                .filter(episode -> episode.getSeasonNumber() == seasonNumber)
+                .map(episode -> episode.getEpisodeNumber())
+                .collect(Collectors.toSet());
+        try {
+            TmdbModels.SeasonDetail seasonDetail = tmdbClient.tvSeason(tmdbId, seasonNumber);
+            titleCacheService.cacheSeasonEpisodes(title, seasonDetail);
+            List<Dtos.EpisodeDto> episodes = seasonDetail.safeEpisodes().stream()
+                    .map(item -> new Dtos.EpisodeDto(
+                            item.episodeNumber(), item.name(), item.overview(), item.airLocalDate(),
+                            item.runtime(), ImageUrls.still(item.stillPath()),
+                            watched.contains(item.episodeNumber())))
+                    .toList();
+            return new Dtos.SeasonDetailDto(seasonNumber, seasonDetail.name(), episodes);
+        } catch (TmdbException ex) {
+            List<Episode> cached = episodeRepository
+                    .findByTitleIdAndSeasonNumberOrderByEpisodeNumberAsc(title.getId(), seasonNumber);
+            if (cached.isEmpty()) {
+                throw ex;
+            }
+            log.warn("TMDB indisponível; servindo temporada {} de {} do cache", seasonNumber, tmdbId);
+            String seasonName = seasonRepository.findByTitleIdAndSeasonNumber(title.getId(), seasonNumber)
+                    .map(Season::getName)
+                    .orElse(null);
+            List<Dtos.EpisodeDto> episodes = cached.stream()
+                    .map(episode -> new Dtos.EpisodeDto(
+                            episode.getEpisodeNumber(), episode.getName(), episode.getOverview(),
+                            episode.getAirDate(), episode.getRuntimeMinutes(), episode.getStillUrl(),
+                            watched.contains(episode.getEpisodeNumber())))
+                    .toList();
+            return new Dtos.SeasonDetailDto(seasonNumber, seasonName, episodes);
+        }
+    }
+
+    /**
+     * Busca o detalhe no TMDB e atualiza o cache. Se o TMDB estiver fora do ar,
+     * usa o cache existente; sem cache, propaga o 502.
+     */
+    public Title resolveTitle(Long tmdbId, MediaType mediaType) {
+        try {
+            TmdbModels.TitleDetail detail = mediaType == MediaType.TV
+                    ? tmdbClient.tvDetail(tmdbId)
+                    : tmdbClient.movieDetail(tmdbId);
+            return titleCacheService.upsertFromDetail(detail, mediaType);
+        } catch (TmdbException ex) {
+            return titleRepository.findByTmdbIdAndMediaType(tmdbId, mediaType)
+                    .map(cached -> {
+                        log.warn("TMDB indisponível; usando cache de {}/{}", mediaType, tmdbId);
+                        return cached;
+                    })
+                    .orElseThrow(() -> ex);
+        }
+    }
+
+    public void refreshTitle(Title title) {
+        TmdbModels.TitleDetail detail = title.getMediaType() == MediaType.TV
+                ? tmdbClient.tvDetail(title.getTmdbId())
+                : tmdbClient.movieDetail(title.getTmdbId());
+        titleCacheService.upsertFromDetail(detail, title.getMediaType());
+    }
+
+    private TmdbModels.SearchResponse searchPage(String term, Category category, int page) {
+        if (category == null || category == Category.ANIME) {
+            return tmdbClient.searchMulti(term, page);
+        }
+        if (category == Category.FILME) {
+            return tmdbClient.searchMovie(term, page);
+        }
+        return tmdbClient.searchTv(term, page);
+    }
+
+    private Dtos.TitleSummaryDto toSummary(TmdbModels.SearchItem item, Category requestedCategory) {
+        MediaType mediaType = mediaTypeOf(item, requestedCategory);
+        if (mediaType == null || item.id() == null) {
+            return null;
+        }
+        Category category = categoryClassifier.classify(
+                mediaType, item.safeGenreIds(), item.originalLanguage(), item.safeOriginCountry());
+        if (requestedCategory != null && category != requestedCategory) {
+            return null;
+        }
+        return new Dtos.TitleSummaryDto(
+                item.id(), mediaType, category, item.displayName(), item.displayOriginalName(),
+                ImageUrls.poster(item.posterPath()), ImageUrls.backdrop(item.backdropPath()),
+                item.overview(),
+                item.date() == null ? null : item.date().getYear(),
+                item.voteAverage(),
+                GenreNames.namesFor(item.safeGenreIds()));
+    }
+
+    private MediaType mediaTypeOf(TmdbModels.SearchItem item, Category requestedCategory) {
+        if ("tv".equals(item.mediaType())) {
+            return MediaType.TV;
+        }
+        if ("movie".equals(item.mediaType())) {
+            return MediaType.MOVIE;
+        }
+        if (item.mediaType() != null) {
+            return null;
+        }
+        // search/tv e search/movie não trazem media_type.
+        return requestedCategory == Category.FILME ? MediaType.MOVIE : MediaType.TV;
+    }
+}

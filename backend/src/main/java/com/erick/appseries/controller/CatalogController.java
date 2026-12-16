@@ -1,0 +1,57 @@
+package com.erick.appseries.controller;
+
+import com.erick.appseries.domain.Category;
+import com.erick.appseries.domain.MediaType;
+import com.erick.appseries.dto.Dtos;
+import com.erick.appseries.exception.ApiException;
+import com.erick.appseries.service.CatalogService;
+import java.util.List;
+import java.util.Locale;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/catalog")
+public class CatalogController {
+
+    private final CatalogService catalogService;
+
+    public CatalogController(CatalogService catalogService) {
+        this.catalogService = catalogService;
+    }
+
+    @GetMapping("/search")
+    public List<Dtos.TitleSummaryDto> search(
+            @RequestParam(name = "q", required = false) String query,
+            @RequestParam(name = "category", required = false) Category category) {
+        return catalogService.search(query, category);
+    }
+
+    @GetMapping("/titles/{mediaType}/{tmdbId}")
+    public Dtos.TitleDetailDto detail(
+            @AuthenticationPrincipal Long userId,
+            @PathVariable String mediaType,
+            @PathVariable Long tmdbId) {
+        return catalogService.detail(userId, parseMediaType(mediaType), tmdbId);
+    }
+
+    @GetMapping("/titles/tv/{tmdbId}/seasons/{seasonNumber}")
+    public Dtos.SeasonDetailDto season(
+            @AuthenticationPrincipal Long userId,
+            @PathVariable Long tmdbId,
+            @PathVariable int seasonNumber) {
+        return catalogService.season(userId, tmdbId, seasonNumber);
+    }
+
+    private MediaType parseMediaType(String value) {
+        return switch (value.toLowerCase(Locale.ROOT)) {
+            case "tv" -> MediaType.TV;
+            case "movie" -> MediaType.MOVIE;
+            default -> throw ApiException.notFound("Tipo de título não encontrado.");
+        };
+    }
+}
