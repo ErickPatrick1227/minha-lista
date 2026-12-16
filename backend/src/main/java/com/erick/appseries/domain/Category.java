@@ -4,6 +4,5 @@ public enum Category {
     SERIE,
     FILME,
     ANIME,
-    DESENHO,
     DORAMA
 }
