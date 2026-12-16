@@ -9,10 +9,6 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false
-      - key: SPRING_DATASOURCE_USERNAME
-        sync: false
-      - key: SPRING_DATASOURCE_PASSWORD
-        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: TMDB_API_TOKEN
