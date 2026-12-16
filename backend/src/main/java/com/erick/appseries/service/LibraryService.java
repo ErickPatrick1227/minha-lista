@@ -1,0 +1,175 @@
+package com.erick.appseries.service;
+
+import com.erick.appseries.domain.LibraryEntry;
+import com.erick.appseries.domain.LibraryStatus;
+import com.erick.appseries.domain.Season;
+import com.erick.appseries.domain.Title;
+import com.erick.appseries.domain.User;
+import com.erick.appseries.domain.WatchedEpisode;
+import com.erick.appseries.dto.Dtos;
+import com.erick.appseries.exception.ApiException;
+import com.erick.appseries.repository.LibraryEntryRepository;
+import com.erick.appseries.repository.SeasonRepository;
+import com.erick.appseries.repository.UserRepository;
+import com.erick.appseries.repository.WatchedEpisodeRepository;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional
+public class LibraryService {
+
+    private final LibraryEntryRepository libraryEntryRepository;
+    private final WatchedEpisodeRepository watchedEpisodeRepository;
+    private final SeasonRepository seasonRepository;
+    private final UserRepository userRepository;
+    private final CatalogService catalogService;
+    private final LibraryEntryMapper libraryEntryMapper;
+
+    public LibraryService(LibraryEntryRepository libraryEntryRepository,
+                          WatchedEpisodeRepository watchedEpisodeRepository,
+                          SeasonRepository seasonRepository,
+                          UserRepository userRepository,
+                          CatalogService catalogService,
+                          LibraryEntryMapper libraryEntryMapper) {
+        this.libraryEntryRepository = libraryEntryRepository;
+        this.watchedEpisodeRepository = watchedEpisodeRepository;
+        this.seasonRepository = seasonRepository;
+        this.userRepository = userRepository;
+        this.catalogService = catalogService;
+        this.libraryEntryMapper = libraryEntryMapper;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Dtos.LibraryEntryDto> list(Long userId, LibraryStatus status) {
+        List<LibraryEntry> entries = status == null
+                ? libraryEntryRepository.findByUserIdOrderByUpdatedAtDesc(userId)
+                : libraryEntryRepository.findByUserIdAndStatusOrderByUpdatedAtDesc(userId, status);
+        Map<Long, Long> watchedCounts = libraryEntryMapper.watchedCountsByTitle(userId);
+        return entries.stream()
+                .map(entry -> libraryEntryMapper.toDto(entry, watchedCounts))
+                .toList();
+    }
+
+    public Dtos.LibraryEntryDto add(Long userId, Dtos.CreateLibraryRequest request) {
+        Title title = catalogService.resolveTitle(request.tmdbId(), request.mediaType());
+        if (libraryEntryRepository.existsByUserIdAndTitleId(userId, title.getId())) {
+            throw ApiException.conflict("Esse título já está na sua biblioteca.");
+        }
+        User user = userRepository.getReferenceById(userId);
+        LibraryStatus status = request.status() == null ? LibraryStatus.WANT_TO_WATCH : request.status();
+        LibraryEntry entry = libraryEntryRepository.save(new LibraryEntry(user, title, status));
+        return libraryEntryMapper.toDto(entry, 0L);
+    }
+
+    public Dtos.LibraryEntryDto patch(Long userId, Long entryId, Dtos.PatchLibraryRequest request) {
+        if (request == null) {
+            throw ApiException.badRequest("Informe o status ou a nota para atualizar.");
+        }
+        LibraryEntry entry = findEntry(userId, entryId);
+        if (request.status() != null) {
+            entry.setStatus(request.status());
+        }
+        if (request.rating() != null) {
+            int rating = request.rating();
+            if (rating < 0 || rating > 5) {
+                throw ApiException.badRequest("A nota precisa ser de 1 a 5 (ou 0 para limpar).");
+            }
+            entry.setRating(rating == 0 ? null : rating);
+        }
+        entry.touch();
+        libraryEntryRepository.save(entry);
+        return libraryEntryMapper.toDto(entry, libraryEntryMapper.watchedCountsByTitle(userId));
+    }
+
+    public void delete(Long userId, Long entryId) {
+        LibraryEntry entry = findEntry(userId, entryId);
+        watchedEpisodeRepository.deleteByUserIdAndTitleId(userId, entry.getTitle().getId());
+        libraryEntryRepository.delete(entry);
+    }
+
+    public void markEpisodeWatched(Long userId, Long entryId, int seasonNumber, int episodeNumber) {
+        validateEpisodeNumbers(seasonNumber, episodeNumber);
+        LibraryEntry entry = findEntry(userId, entryId);
+        Long titleId = entry.getTitle().getId();
+        boolean alreadyWatched = watchedEpisodeRepository
+                .existsByUserIdAndTitleIdAndSeasonNumberAndEpisodeNumber(
+                        userId, titleId, seasonNumber, episodeNumber);
+        if (!alreadyWatched) {
+            User user = userRepository.getReferenceById(userId);
+            watchedEpisodeRepository.save(
+                    new WatchedEpisode(user, entry.getTitle(), seasonNumber, episodeNumber));
+        }
+        entry.touch();
+        libraryEntryRepository.save(entry);
+    }
+
+    public void unmarkEpisodeWatched(Long userId, Long entryId, int seasonNumber, int episodeNumber) {
+        validateEpisodeNumbers(seasonNumber, episodeNumber);
+        LibraryEntry entry = findEntry(userId, entryId);
+        watchedEpisodeRepository.deleteByUserIdAndTitleIdAndSeasonNumberAndEpisodeNumber(
+                userId, entry.getTitle().getId(), seasonNumber, episodeNumber);
+        entry.touch();
+        libraryEntryRepository.save(entry);
+    }
+
+    public void markSeasonWatched(Long userId, Long entryId, int seasonNumber) {
+        if (seasonNumber < 0) {
+            throw ApiException.badRequest("Temporada inválida.");
+        }
+        LibraryEntry entry = findEntry(userId, entryId);
+        Title title = entry.getTitle();
+        Season season = seasonRepository.findByTitleIdAndSeasonNumber(title.getId(), seasonNumber)
+                .orElseGet(() -> {
+                    catalogService.resolveTitle(title.getTmdbId(), title.getMediaType());
+                    return seasonRepository.findByTitleIdAndSeasonNumber(title.getId(), seasonNumber)
+                            .orElseThrow(() -> ApiException.notFound("Temporada não encontrada."));
+                });
+        int episodeCount = season.getEpisodeCount() == null ? 0 : season.getEpisodeCount();
+        Set<Integer> alreadyWatched = watchedEpisodeRepository.findByUserIdAndTitleId(userId, title.getId()).stream()
+                .filter(episode -> episode.getSeasonNumber() == seasonNumber)
+                .map(WatchedEpisode::getEpisodeNumber)
+                .collect(Collectors.toSet());
+        User user = userRepository.getReferenceById(userId);
+        for (int episodeNumber = 1; episodeNumber <= episodeCount; episodeNumber++) {
+            if (!alreadyWatched.contains(episodeNumber)) {
+                watchedEpisodeRepository.save(
+                        new WatchedEpisode(user, title, seasonNumber, episodeNumber));
+            }
+        }
+        entry.touch();
+        libraryEntryRepository.save(entry);
+    }
+
+    public void unmarkSeasonWatched(Long userId, Long entryId, int seasonNumber) {
+        if (seasonNumber < 0) {
+            throw ApiException.badRequest("Temporada inválida.");
+        }
+        LibraryEntry entry = findEntry(userId, entryId);
+        watchedEpisodeRepository.deleteByUserIdAndTitleIdAndSeasonNumber(
+                userId, entry.getTitle().getId(), seasonNumber);
+        entry.touch();
+        libraryEntryRepository.save(entry);
+    }
+
+    public void deleteAllUserData(Long userId, String confirmation) {
+        ConfirmationValidator.validate(confirmation);
+        watchedEpisodeRepository.deleteByUserId(userId);
+        libraryEntryRepository.deleteByUserId(userId);
+    }
+
+    private LibraryEntry findEntry(Long userId, Long entryId) {
+        return libraryEntryRepository.findByIdAndUserId(entryId, userId)
+                .orElseThrow(() -> ApiException.notFound("Título não encontrado na sua biblioteca."));
+    }
+
+    private void validateEpisodeNumbers(int seasonNumber, int episodeNumber) {
+        if (seasonNumber < 0 || episodeNumber < 1) {
+            throw ApiException.badRequest("Temporada ou episódio inválido.");
+        }
+    }
+}
