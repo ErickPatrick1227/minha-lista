@@ -1,0 +1,254 @@
+"use client";
+import { useParams } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import { api, errorMessage } from "@/lib/api";
+import type { LibraryStatus, MediaType, Provider, SeasonDetail, TitleDetail } from "@/lib/types";
+import { CATEGORY_LABELS, STATUS_LABELS } from "@/lib/types";
+import { ErrorState, Loading, Poster, Stars } from "@/components/ui";
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const STATUSES = Object.entries(STATUS_LABELS) as [LibraryStatus, string][];
+
+function ProviderGroup({ title, providers }: { title: string; providers: Provider[] }) {
+  if (!providers?.length) return null;
+  return (
+    <div className="provider-group">
+      <strong className="small muted" style={{ textTransform: "uppercase", letterSpacing: ".05em" }}>{title}</strong>
+      <div className="provider-row">
+        {providers.map((p) => (
+          <span className="provider" key={p.name}>
+            {p.logoUrl && /* eslint-disable-next-line @next/next/no-img-element */ <img src={p.logoUrl} alt="" />}
+            {p.name}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function TitlePage() {
+  const params = useParams<{ mediaType: string; tmdbId: string }>();
+  const mediaType: MediaType = params.mediaType === "movie" ? "MOVIE" : "TV";
+  const tmdbId = Number(params.tmdbId);
+
+  const [title, setTitle] = useState<TitleDetail | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [addStatus, setAddStatus] = useState<LibraryStatus>("WATCHING");
+  const [openSeason, setOpenSeason] = useState<number | null>(null);
+  const [seasonsData, setSeasonsData] = useState<Record<number, SeasonDetail>>({});
+  const [loadingSeason, setLoadingSeason] = useState<number | null>(null);
+
+  const load = useCallback(async () => {
+    setError("");
+    try { setTitle(await api.title(mediaType, tmdbId)); }
+    catch (err) { setError(errorMessage(err)); }
+  }, [mediaType, tmdbId]);
+  useEffect(() => { load(); }, [load]);
+
+  const library = title?.library ?? null;
+
+  async function run(action: () => Promise<void>, ok?: string): Promise<boolean> {
+    setBusy(true); setError(""); setNotice("");
+    try { await action(); if (ok) setNotice(ok); return true; }
+    catch (err) { setError(errorMessage(err)); return false; }
+    finally { setBusy(false); }
+  }
+
+  // Garante entrada na biblioteca (adiciona como Assistindo se preciso) e devolve o id.
+  async function ensureLibraryId(): Promise<number> {
+    if (library) return library.id;
+    const entry = await api.addToLibrary(tmdbId, mediaType, "WATCHING");
+    setTitle((t) => (t ? { ...t, library: entry } : t));
+    return entry.id;
+  }
+
+  async function toggleSeason(seasonNumber: number) {
+    if (openSeason === seasonNumber) { setOpenSeason(null); return; }
+    setOpenSeason(seasonNumber);
+    if (!seasonsData[seasonNumber]) {
+      setLoadingSeason(seasonNumber);
+      try {
+        const data = await api.season(tmdbId, seasonNumber);
+        setSeasonsData((s) => ({ ...s, [seasonNumber]: data }));
+      } catch (err) { setError(errorMessage(err)); }
+      finally { setLoadingSeason(null); }
+    }
+  }
+
+  async function refreshSeason(seasonNumber: number) {
+    const data = await api.season(tmdbId, seasonNumber);
+    setSeasonsData((s) => ({ ...s, [seasonNumber]: data }));
+  }
+
+  if (error && !title) return <ErrorState message={error} onRetry={load} />;
+  if (!title) return <Loading text="Carregando título…" />;
+
+  const providers = title.providers;
+  const hasProviders = !!providers && [providers.flatrate, providers.free, providers.ads, providers.rent, providers.buy].some((g) => g?.length);
+
+  return (
+    <>
+      {title.backdropUrl
+        ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="backdrop" src={title.backdropUrl} alt="" />
+        : <div className="backdrop" aria-hidden="true" />}
+      <div className="detail-head">
+        <Poster src={title.posterUrl} name={title.name} />
+        <div>
+          <span className="badge">{CATEGORY_LABELS[title.category] || title.category}</span>
+          <h1 style={{ margin: "8px 0 4px" }}>{title.name}</h1>
+          <div className="meta" style={{ marginTop: 0 }}>
+            {title.year && <span>{title.year}</span>}
+            {title.voteAverage != null && title.voteAverage > 0 && <span className="vote">★ {title.voteAverage.toFixed(1)} no TMDB</span>}
+            {mediaType === "TV" && title.numberOfSeasons != null && <span>{title.numberOfSeasons} temporada{title.numberOfSeasons === 1 ? "" : "s"}</span>}
+            {mediaType === "TV" && title.numberOfEpisodes != null && <span>{title.numberOfEpisodes} episódios</span>}
+            {title.runtimeMinutes != null && title.runtimeMinutes > 0 && <span>{title.runtimeMinutes} min{mediaType === "TV" ? "/ep" : ""}</span>}
+          </div>
+          {title.genres?.length > 0 && <div className="meta">{title.genres.map((g) => <span className="badge" key={g}>{g}</span>)}</div>}
+        </div>
+      </div>
+
+      {error && <div className="alert" role="alert" style={{ marginTop: 16 }}>{error}</div>}
+      {notice && <div className="alert alert-ok" role="status" style={{ marginTop: 16 }}>{notice}</div>}
+
+      {title.overview && <p style={{ lineHeight: 1.65 }}>{title.overview}</p>}
+      {title.nextEpisode && (
+        <p className="muted">Próximo episódio: <strong style={{ color: "var(--text)" }}>
+          S{pad(title.nextEpisode.seasonNumber)}E{pad(title.nextEpisode.episodeNumber)}</strong>
+          {title.nextEpisode.name ? ` — ${title.nextEpisode.name}` : ""}</p>
+      )}
+
+      <section aria-label="Sua biblioteca">
+        <div className="actions">
+          {library ? (
+            <>
+              <label className="small muted" htmlFor="status">Status</label>
+              <select id="status" className="input" value={library.status} disabled={busy}
+                onChange={(e) => run(async () => {
+                  const updated = await api.updateLibrary(library.id, { status: e.target.value as LibraryStatus });
+                  setTitle((t) => (t ? { ...t, library: updated } : t));
+                }, "Status atualizado.")}>
+                {STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+              <button className="btn btn-danger btn-sm" disabled={busy}
+                onClick={() => {
+                  if (!window.confirm(`Remover “${title.name}” da sua biblioteca? Episódios marcados e nota serão perdidos.`)) return;
+                  run(async () => {
+                    await api.removeFromLibrary(library.id);
+                    setTitle((t) => (t ? { ...t, library: null } : t));
+                    setSeasonsData({});
+                  }, "Removido da sua biblioteca.");
+                }}>Remover da biblioteca</button>
+            </>
+          ) : (
+            <>
+              <label className="small muted" htmlFor="add-status">Adicionar como</label>
+              <select id="add-status" className="input" value={addStatus} disabled={busy}
+                onChange={(e) => setAddStatus(e.target.value as LibraryStatus)}>
+                {STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+              <button className="btn btn-primary" disabled={busy}
+                onClick={() => run(async () => {
+                  const entry = await api.addToLibrary(tmdbId, mediaType, addStatus);
+                  setTitle((t) => (t ? { ...t, library: entry } : t));
+                }, "Adicionado à sua biblioteca!")}>+ Adicionar à biblioteca</button>
+            </>
+          )}
+        </div>
+
+        <div className="actions" style={{ marginTop: 0 }}>
+          <span className="small muted">Sua nota</span>
+          <Stars value={library?.rating ?? null} disabled={busy || !library}
+            onChange={(rating) => library && run(async () => {
+              const updated = await api.updateLibrary(library.id, { rating });
+              setTitle((t) => (t ? { ...t, library: updated } : t));
+            }, rating === 0 ? "Nota removida." : `Você deu ${rating} de 5.`)} />
+          {!library && <span className="small muted">Adicione à biblioteca para dar nota{mediaType === "TV" ? " e marcar episódios" : ""}.</span>}
+          {library && mediaType === "TV" && library.totalEpisodes > 0 && (
+            <span className="small muted">{library.watchedEpisodes}/{library.totalEpisodes} episódios assistidos</span>
+          )}
+          {mediaType === "MOVIE" && library && library.status !== "COMPLETED" && (
+            <span className="small muted">Já assistiu? Mude o status para “Concluído”.</span>
+          )}
+        </div>
+      </section>
+
+      <section aria-label="Onde assistir no Brasil">
+        <h2>Onde assistir no Brasil</h2>
+        {hasProviders ? (
+          <>
+            <ProviderGroup title="Assinatura" providers={providers!.flatrate} />
+            <ProviderGroup title="Grátis" providers={[...(providers!.free || []), ...(providers!.ads || [])]} />
+            <ProviderGroup title="Aluguel" providers={providers!.rent} />
+            <ProviderGroup title="Compra" providers={providers!.buy} />
+            {providers!.link && <p className="small"><a href={providers!.link} target="_blank" rel="noreferrer" style={{ color: "var(--accent2)", fontWeight: 600 }}>Ver disponibilidade completa ↗</a></p>}
+          </>
+        ) : (
+          <p className="muted">Sem plataforma oficial confirmada no Brasil no momento.</p>
+        )}
+        <p className="muted small">Dados de disponibilidade: JustWatch.</p>
+      </section>
+
+      {mediaType === "TV" && title.seasons?.length > 0 && (
+        <section aria-label="Temporadas e episódios">
+          <h2>Temporadas</h2>
+          {title.seasons.map((season) => {
+            const data = seasonsData[season.seasonNumber];
+            const open = openSeason === season.seasonNumber;
+            const allWatched = !!data?.episodes.length && data.episodes.every((e) => e.watched);
+            return (
+              <div className="season" key={season.seasonNumber}>
+                <div style={{ display: "flex", alignItems: "center" }}>
+                  <button className="season-head" style={{ flex: 1 }} aria-expanded={open}
+                    onClick={() => toggleSeason(season.seasonNumber)}>
+                    <span>{season.name || `Temporada ${season.seasonNumber}`}
+                      <span className="muted small" style={{ fontWeight: 400 }}> · {season.episodeCount} episódios</span></span>
+                    <span aria-hidden="true">{open ? "▾" : "▸"}</span>
+                  </button>
+                  <button className="btn btn-ghost btn-sm" style={{ marginRight: 12 }} disabled={busy}
+                    onClick={() => run(async () => {
+                      const id = await ensureLibraryId();
+                      await api.setSeasonWatched(id, season.seasonNumber, !allWatched);
+                      if (open || data) await refreshSeason(season.seasonNumber);
+                      await load();
+                    }, allWatched ? "Temporada desmarcada." : "Temporada inteira marcada como assistida!")}>
+                    {allWatched ? "Desmarcar temporada" : "Marcar temporada inteira"}
+                  </button>
+                </div>
+                {open && loadingSeason === season.seasonNumber && <Loading text="Carregando episódios…" />}
+                {open && data && data.episodes.map((ep) => (
+                  <div className={`episode ${ep.watched ? "episode-watched" : ""}`} key={ep.episodeNumber}>
+                    <input type="checkbox" checked={ep.watched} disabled={busy}
+                      aria-label={`Marcar S${pad(season.seasonNumber)}E${pad(ep.episodeNumber)} como assistido`}
+                      onChange={(e) => {
+                        const watched = e.target.checked;
+                        setSeasonsData((s) => ({ ...s, [season.seasonNumber]: {
+                          ...data, episodes: data.episodes.map((x) => x.episodeNumber === ep.episodeNumber ? { ...x, watched } : x),
+                        } }));
+                        run(async () => {
+                          const id = await ensureLibraryId();
+                          await api.setEpisodeWatched(id, season.seasonNumber, ep.episodeNumber, watched);
+                          await load();
+                        }).then((ok) => { if (!ok) refreshSeason(season.seasonNumber).catch(() => {}); });
+                      }} />
+                    {ep.stillUrl && /* eslint-disable-next-line @next/next/no-img-element */ <img src={ep.stillUrl} alt="" loading="lazy" />}
+                    <div>
+                      <div className="ep-name"><strong>S{pad(season.seasonNumber)}E{pad(ep.episodeNumber)}</strong>{ep.name ? ` · ${ep.name}` : ""}</div>
+                      <div className="muted small">
+                        {ep.airDate && new Date(`${ep.airDate.slice(0, 10)}T00:00:00`).toLocaleDateString("pt-BR")}
+                        {ep.runtimeMinutes ? ` · ${ep.runtimeMinutes} min` : ""}
+                      </div>
+                      {ep.overview && <p className="muted small" style={{ lineHeight: 1.55, margin: "6px 0 0" }}>{ep.overview}</p>}
+                    </div>
+                  </div>
+                ))}
+                {open && data && data.episodes.length === 0 && <p className="muted" style={{ padding: "0 16px 16px" }}>Nenhum episódio listado nesta temporada ainda.</p>}
+              </div>
+            );
+          })}
+        </section>
+      )}
+    </>
+  );
+}
