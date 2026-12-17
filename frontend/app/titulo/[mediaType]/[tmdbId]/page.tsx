@@ -240,6 +240,11 @@ export default function TitlePage() {
                         const markPrevious = previousUnwatched
                           ? window.confirm("Você já assistiu os episódios anteriores também? Toque em OK para marcar todos até este, ou Cancelar para marcar só este.")
                           : false;
+                        if (markPrevious) {
+                          setSeasonsData((s) => ({ ...s, [season.seasonNumber]: {
+                            ...data, episodes: data.episodes.map((x) => x.episodeNumber <= ep.episodeNumber ? { ...x, watched: true } : x),
+                          } }));
+                        }
                         run(async () => {
                           const id = await ensureLibraryId();
                           if (markPrevious) await api.markWatchedUpTo(id, season.seasonNumber, ep.episodeNumber);
