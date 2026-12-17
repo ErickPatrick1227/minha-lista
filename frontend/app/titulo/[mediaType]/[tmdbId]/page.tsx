@@ -141,11 +141,19 @@ export default function TitlePage() {
             <>
               <label className="small muted" htmlFor="status">Status</label>
               <select id="status" className="input" value={library.status} disabled={busy}
-                onChange={(e) => run(async () => {
-                  const updated = await api.updateLibrary(library.id, { status: e.target.value as LibraryStatus });
-                  setTitle((t) => (t ? { ...t, library: updated } : t));
-                  if (updated.status === "COMPLETED") setCelebrate(true);
-                }, "Status atualizado.")}>
+                onChange={(e) => {
+                  const next = e.target.value as LibraryStatus;
+                  if (next === "COMPLETED" && library.status !== "COMPLETED"
+                      && !window.confirm(`Marcar “${title.name}” como concluído? Todas as temporadas e episódios serão marcados como assistidos.`)) return;
+                  if (library.status === "COMPLETED" && next === "WATCHING"
+                      && !window.confirm(`Voltar “${title.name}” para assistindo? Todos os episódios serão desmarcados e você volta para o primeiro episódio.`)) return;
+                  run(async () => {
+                    const updated = await api.updateLibrary(library.id, { status: next });
+                    setTitle((t) => (t ? { ...t, library: updated } : t));
+                    await load();
+                    if (updated.status === "COMPLETED") setCelebrate(true);
+                  }, "Status atualizado.");
+                }}>
                 {STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
               <button className="btn btn-danger btn-sm" disabled={busy}

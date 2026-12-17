@@ -72,7 +72,14 @@ public class LibraryService {
         }
         LibraryEntry entry = findEntry(userId, entryId);
         if (request.status() != null) {
+            LibraryStatus previous = entry.getStatus();
             entry.setStatus(request.status());
+            if (request.status() == LibraryStatus.COMPLETED) {
+                markAllEpisodesWatched(userId, entry);
+            } else if (previous == LibraryStatus.COMPLETED
+                    && request.status() == LibraryStatus.WATCHING) {
+                watchedEpisodeRepository.deleteByUserIdAndTitleId(userId, entry.getTitle().getId());
+            }
         }
         if (request.rating() != null) {
             int rating = request.rating();
@@ -84,6 +91,25 @@ public class LibraryService {
         entry.touch();
         libraryEntryRepository.save(entry);
         return libraryEntryMapper.toDto(entry, libraryEntryMapper.watchedCountsByTitle(userId));
+    }
+
+    private void markAllEpisodesWatched(Long userId, LibraryEntry entry) {
+        Title title = catalogService.resolveTitle(entry.getTitle().getTmdbId(), entry.getTitle().getMediaType());
+        java.util.Set<String> already = watchedEpisodeRepository.findByUserIdAndTitleId(userId, title.getId()).stream()
+                .map(ep -> ep.getSeasonNumber() + ":" + ep.getEpisodeNumber())
+                .collect(Collectors.toSet());
+        User user = userRepository.getReferenceById(userId);
+        for (Season season : seasonRepository.findByTitleIdInOrderBySeasonNumberAsc(List.of(title.getId()))) {
+            if (season.getSeasonNumber() == null || season.getSeasonNumber() <= 0) {
+                continue;
+            }
+            int count = season.getEpisodeCount() == null ? 0 : season.getEpisodeCount();
+            for (int e = 1; e <= count; e++) {
+                if (!already.contains(season.getSeasonNumber() + ":" + e)) {
+                    watchedEpisodeRepository.save(new WatchedEpisode(user, title, season.getSeasonNumber(), e));
+                }
+            }
+        }
     }
 
     public void delete(Long userId, Long entryId) {
