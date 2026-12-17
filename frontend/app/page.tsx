@@ -35,6 +35,12 @@ export default function HomePage() {
   return (
     <>
       <h1>Início</h1>
+      <div className="actions">
+        <Link className="btn btn-sm" href="/notificacoes">🔔 Notificações</Link>
+        <Link className="btn btn-sm" href="/calendario">📅 Calendário</Link>
+        <Link className="btn btn-sm" href="/historico">🕘 Histórico</Link>
+        <Link className="btn btn-sm" href="/listas">⭐ Minhas listas</Link>
+      </div>
       {error && <div className="alert" role="alert">{error}</div>}
       <h2>Continuar assistindo</h2>
       {items.length === 0 ? (

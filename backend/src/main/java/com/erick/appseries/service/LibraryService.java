@@ -81,6 +81,9 @@ public class LibraryService {
                 watchedEpisodeRepository.deleteByUserIdAndTitleId(userId, entry.getTitle().getId());
             }
         }
+        if (request.favorite() != null) {
+            entry.setFavorite(request.favorite());
+        }
         if (request.rating() != null) {
             int rating = request.rating();
             if (rating < 0 || rating > 5) {

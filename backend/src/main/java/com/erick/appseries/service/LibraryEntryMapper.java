@@ -55,6 +55,9 @@ public class LibraryEntryMapper {
                 watched,
                 total,
                 entry.getAddedAt(),
-                entry.getUpdatedAt());
+                entry.getUpdatedAt(),
+                entry.isFavorite(),
+                title.getVoteAverage(),
+                title.getRuntimeMinutes());
     }
 }

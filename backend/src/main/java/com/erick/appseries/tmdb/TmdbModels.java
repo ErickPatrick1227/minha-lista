@@ -86,7 +86,10 @@ public final class TmdbModels {
             List<SeasonSummary> seasons,
             @JsonProperty("next_episode_to_air") NextEpisode nextEpisodeToAir,
             @JsonProperty("watch/providers") WatchProviders watchProviders,
-            @JsonProperty("release_dates") ReleaseDates releaseDates) {
+            @JsonProperty("release_dates") ReleaseDates releaseDates,
+            Credits credits,
+            Videos videos,
+            SearchResponse similar) {
 
         public String displayName() {
             return name != null ? name : title;
@@ -149,6 +152,14 @@ public final class TmdbModels {
         }
     }
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Credits(List<CastMember> cast) { public List<CastMember> safeCast(){return cast==null?List.of():cast;} }
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record CastMember(String name, String character, @JsonProperty("profile_path") String profilePath) {}
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Videos(List<Video> results) { public List<Video> safeResults(){return results==null?List.of():results;} }
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Video(String key, String site, String type) {}
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Genre(Integer id, String name) {
     }

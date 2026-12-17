@@ -187,6 +187,19 @@ export default function TitlePage() {
           {library && mediaType === "TV" && library.totalEpisodes > 0 && (
             <span className="small muted">{Math.min(library.watchedEpisodes, library.totalEpisodes)}/{library.totalEpisodes} episódios assistidos</span>
           )}
+          {library && <button className="btn btn-sm" disabled={busy} onClick={() => run(async () => {
+            const updated = await api.updateLibrary(library.id, { favorite: !library.favorite });
+            setTitle((x) => (x ? { ...x, library: updated } : x));
+          }, library.favorite ? "Removido dos favoritos." : "Adicionado aos favoritos!")}>{library.favorite ? "★ Favorito" : "☆ Favoritar"}</button>}
+          <button className="btn btn-sm" disabled={busy} onClick={() => run(async () => {
+            const lists = await api.lists();
+            if (!lists.length) throw new Error("Crie uma lista primeiro em Início → Minhas listas.");
+            const names = lists.map((l, i) => `${i + 1}. ${l.name}`).join("\n");
+            const choice = window.prompt(`Adicionar a qual lista? Digite o número:\n${names}`);
+            const list = lists[Number(choice) - 1];
+            if (!list) throw new Error("Lista não escolhida.");
+            await api.addToList(list.id, tmdbId, mediaType);
+          }, "Adicionado à lista!")}>Adicionar a uma lista</button>
           {mediaType === "MOVIE" && library && library.status !== "COMPLETED" && (
             <span className="small muted">Já assistiu? Mude o status para “Concluído”.</span>
           )}
@@ -209,6 +222,13 @@ export default function TitlePage() {
         <p className="muted small">Dados de disponibilidade: JustWatch.</p>
       </section>
 
+      {title.trailerUrl && <p><a className="btn btn-primary" href={title.trailerUrl} target="_blank" rel="noreferrer">▶ Ver trailer</a></p>}
+      {!!title.cast?.length && (<section><h2>Elenco</h2><div className="actions">
+        {title.cast.map((c, i) => <span key={i} className="badge">{c.name}{c.character ? ` · ${c.character}` : ""}</span>)}
+      </div></section>)}
+      {!!title.similar?.length && (<section><h2>Parecidos com esse</h2><div className="actions">
+        {title.similar.map(s => <a key={`${s.mediaType}-${s.tmdbId}`} className="btn btn-sm" href={`/titulo/${s.mediaType === "MOVIE" ? "movie" : "tv"}/${s.tmdbId}`}>{s.name}</a>)}
+      </div></section>)}
       {mediaType === "TV" && title.seasons?.length > 0 && (
         <section aria-label="Temporadas e episódios">
           <h2>Temporadas</h2>

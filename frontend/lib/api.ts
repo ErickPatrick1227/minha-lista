@@ -1,6 +1,7 @@
 import type {
   AuthResponse, CatalogItem, Category, ContinueWatching, LibraryEntry, LibraryStatus,
   MediaType, SeasonDetail, Stats, TitleDetail, UpcomingItem, User,
+  AppNotification, CalendarItem, HistoryItem, CustomList,
 } from "./types";
 import { mediaPath } from "./types";
 
@@ -62,10 +63,13 @@ export const api = {
     request<AuthResponse>("/auth/login", body({ email, password })),
   me: () => request<User>("/auth/me"),
 
-  search: (q: string, category?: Category | "") => {
+  search: (q: string, category?: Category | "", filters?: { genre?: string; year?: string; minRating?: string }) => {
     const params = new URLSearchParams();
     if (q.trim()) params.set("q", q.trim());
     if (category) params.set("category", category);
+    if (filters?.genre) params.set("genre", filters.genre);
+    if (filters?.year) params.set("year", filters.year);
+    if (filters?.minRating) params.set("minRating", filters.minRating);
     const qs = params.toString();
     return request<CatalogItem[]>(`/catalog/search${qs ? `?${qs}` : ""}`);
   },
@@ -80,7 +84,7 @@ export const api = {
     request<LibraryEntry[]>(`/library${status ? `?status=${status}` : ""}`),
   addToLibrary: (tmdbId: number, mediaType: MediaType, status: LibraryStatus) =>
     request<LibraryEntry>("/library", body({ tmdbId, mediaType, status })),
-  updateLibrary: (id: number, data: { status?: LibraryStatus; rating?: number }) =>
+  updateLibrary: (id: number, data: { status?: LibraryStatus; rating?: number; favorite?: boolean }) =>
     request<LibraryEntry>(`/library/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
   removeFromLibrary: (id: number) => request<void>(`/library/${id}`, { method: "DELETE" }),
 
@@ -114,6 +118,21 @@ export const api = {
     URL.revokeObjectURL(url);
   },
 
+  recommendations: () => request<CatalogItem[]>("/catalog/recommendations"),
+  notifications: () => request<AppNotification[]>("/notifications"),
+  unreadCount: () => request<{ count: number }>("/notifications/unread"),
+  markNotificationRead: (id: number) => request<unknown>(`/notifications/${id}/read`, { method: "POST" }),
+  markAllNotificationsRead: () => request<unknown>("/notifications/read-all", { method: "POST" }),
+  calendar: () => request<CalendarItem[]>("/calendar"),
+  history: () => request<HistoryItem[]>("/history"),
+  lists: () => request<CustomList[]>("/lists"),
+  createList: (name: string) => request<CustomList>("/lists", body({ name })),
+  deleteList: (id: number) => request<unknown>(`/lists/${id}`, { method: "DELETE" }),
+  addToList: (id: number, tmdbId: number, mediaType: MediaType) => request<unknown>(`/lists/${id}/items`, body({ tmdbId, mediaType })),
+  removeFromList: (id: number, tmdbId: number, mediaType: MediaType) =>
+    request<unknown>(`/lists/${id}/items/${mediaType}/${tmdbId}`, { method: "DELETE" }),
+  extraStats: () => request<{ episodesByMonth: Record<string, number>; titlesByCategory: Record<string, number> }>("/stats/extra"),
+  importTitles: (names: string[]) => request<{ imported: number; notFound: string[] }>("/import", body({ names })),
   deleteAccountData: () =>
     request<void>("/account/data", { method: "DELETE", body: JSON.stringify({ confirmation: "APAGAR" }) }),
 };

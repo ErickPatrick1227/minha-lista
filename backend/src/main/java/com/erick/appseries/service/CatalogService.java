@@ -117,6 +117,16 @@ public class CatalogService {
         return results.stream().limit(MAX_SEARCH_RESULTS).toList();
     }
 
+    public List<Dtos.TitleSummaryDto> recommendations(Long userId) {
+        var entries = libraryEntryRepository.findByUserIdOrderByUpdatedAtDesc(userId);
+        java.util.Set<Long> owned = entries.stream().map(e -> e.getTitle().getTmdbId()).collect(java.util.stream.Collectors.toSet());
+        Category top = entries.stream().collect(java.util.stream.Collectors.groupingBy(
+                e -> e.getTitle().getCategory(), java.util.stream.Collectors.counting()))
+                .entrySet().stream().max(java.util.Map.Entry.comparingByValue())
+                .map(java.util.Map.Entry::getKey).orElse(null);
+        return suggestions(top).stream().filter(s -> !owned.contains(s.tmdbId())).toList();
+    }
+
     public Dtos.TitleDetailDto detail(Long userId, MediaType mediaType, Long tmdbId) {
         Title title = resolveTitle(tmdbId, mediaType);
         java.util.Map<Integer, Long> watchedBySeason = watchedEpisodeRepository
@@ -137,13 +147,37 @@ public class CatalogService {
         Dtos.LibraryEntryDto library = libraryEntryRepository.findByUserIdAndTitleId(userId, title.getId())
                 .map(entry -> libraryEntryMapper.toDto(entry, libraryEntryMapper.watchedCountsByTitle(userId)))
                 .orElse(null);
+        List<Dtos.CastDto> cast = List.of();
+        String trailerUrl = null;
+        List<Dtos.TitleSummaryDto> similar = List.of();
+        try {
+            TmdbModels.TitleDetail extra = mediaType == MediaType.MOVIE
+                    ? tmdbClient.movieDetail(tmdbId) : tmdbClient.tvDetail(tmdbId);
+            if (extra.credits() != null) {
+                cast = extra.credits().safeCast().stream().limit(12)
+                        .map(c -> new Dtos.CastDto(c.name(), c.character(), ImageUrls.poster(c.profilePath())))
+                        .toList();
+            }
+            if (extra.videos() != null) {
+                trailerUrl = extra.videos().safeResults().stream()
+                        .filter(v -> "YouTube".equals(v.site()) && "Trailer".equals(v.type()))
+                        .map(v -> "https://www.youtube.com/watch?v=" + v.key())
+                        .findFirst().orElse(null);
+            }
+            if (extra.similar() != null) {
+                List<Dtos.TitleSummaryDto> sim = new ArrayList<>();
+                addSummaries(sim, extra.similar().safeResults(), null, mediaType);
+                similar = sim.stream().limit(12).toList();
+            }
+        } catch (RuntimeException ignored) {
+        }
         return new Dtos.TitleDetailDto(
                 title.getTmdbId(), title.getMediaType(), title.getCategory(), title.getName(),
                 title.getOriginalName(), title.getPosterUrl(), title.getBackdropUrl(), title.getOverview(),
                 title.getReleaseYear(), title.getVoteAverage(), titleCacheService.readGenres(title),
                 title.getStatus(), title.getNumberOfSeasons(), title.getNumberOfEpisodes(),
                 title.getRuntimeMinutes(), seasons, nextEpisode,
-                titleCacheService.providersDto(title), library);
+                titleCacheService.providersDto(title), cast, trailerUrl, similar, library);
     }
 
     public Dtos.SeasonDetailDto season(Long userId, Long tmdbId, int seasonNumber) {

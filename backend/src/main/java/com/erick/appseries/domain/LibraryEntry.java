@@ -38,6 +38,9 @@ public class LibraryEntry {
 
     private Integer rating;
 
+    @Column(nullable = false)
+    private boolean favorite;
+
     @Column(nullable = false, columnDefinition = "timestamptz")
     private Instant addedAt;
 
@@ -89,6 +92,8 @@ public class LibraryEntry {
         this.status = status;
     }
 
+    public boolean isFavorite() { return favorite; }
+    public void setFavorite(boolean favorite) { this.favorite = favorite; }
     public Integer getRating() {
         return rating;
     }

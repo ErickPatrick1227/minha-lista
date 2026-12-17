@@ -122,6 +122,9 @@ public final class Dtos {
             List<SeasonSummaryDto> seasons,
             NextEpisodeDto nextEpisode,
             ProvidersDto providers,
+            List<CastDto> cast,
+            String trailerUrl,
+            List<TitleSummaryDto> similar,
             LibraryEntryDto library) {
     }
 
@@ -154,7 +157,10 @@ public final class Dtos {
             long watchedEpisodes,
             long totalEpisodes,
             Instant addedAt,
-            Instant updatedAt) {
+            Instant updatedAt,
+            boolean favorite,
+            Double voteAverage,
+            Integer runtimeMinutes) {
     }
 
     public record CreateLibraryRequest(
@@ -163,7 +169,7 @@ public final class Dtos {
             LibraryStatus status) {
     }
 
-    public record PatchLibraryRequest(LibraryStatus status, Integer rating) {
+    public record PatchLibraryRequest(LibraryStatus status, Integer rating, Boolean favorite) {
     }
 
     public record ContinueWatchingDto(
@@ -205,6 +211,13 @@ public final class Dtos {
             Map<String, Long> byStatus) {
     }
 
+    public record NotificationDto(Long id, Long tmdbId, MediaType mediaType, String message, boolean read, Instant createdAt) {}
+    public record CalendarDto(Long tmdbId, MediaType mediaType, Category category, String name, String posterUrl, Integer seasonNumber, Integer episodeNumber, String episodeName, LocalDate date, String platformName) {}
+    public record HistoryDto(Long tmdbId, MediaType mediaType, Category category, String name, String posterUrl, Integer seasonNumber, Integer episodeNumber, Instant watchedAt) {}
+    public record CustomListDto(Long id, String name, List<LibraryEntryDto> items) {}
+    public record CreateListRequest(@NotBlank(message = "Informe o nome da lista.") String name) {}
+    public record AddListItemRequest(@NotNull Long tmdbId, @NotNull MediaType mediaType) {}
+    public record CastDto(String name, String character, String photoUrl) {}
     public record DeleteDataRequest(String confirmation) {
     }
 }

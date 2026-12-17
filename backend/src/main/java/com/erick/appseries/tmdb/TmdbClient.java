@@ -71,13 +71,13 @@ public class TmdbClient {
 
     public TmdbModels.TitleDetail tvDetail(Long tmdbId) {
         Map<String, String> params = baseParams();
-        params.put("append_to_response", "watch/providers");
+        params.put("append_to_response", "watch/providers,credits,videos,similar");
         return get("/tv/" + tmdbId, params, TmdbModels.TitleDetail.class);
     }
 
     public TmdbModels.TitleDetail movieDetail(Long tmdbId) {
         Map<String, String> params = baseParams();
-        params.put("append_to_response", "watch/providers,release_dates");
+        params.put("append_to_response", "watch/providers,release_dates,credits,videos,similar");
         return get("/movie/" + tmdbId, params, TmdbModels.TitleDetail.class);
     }
 

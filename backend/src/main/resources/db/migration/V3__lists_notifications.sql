@@ -1,0 +1,24 @@
+ALTER TABLE library_entries ADD COLUMN favorite BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE TABLE custom_lists (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name VARCHAR(120) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE custom_list_items (
+  id BIGSERIAL PRIMARY KEY,
+  list_id BIGINT NOT NULL REFERENCES custom_lists(id) ON DELETE CASCADE,
+  title_id BIGINT NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE(list_id, title_id)
+);
+CREATE TABLE notifications (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title_id BIGINT REFERENCES titles(id) ON DELETE CASCADE,
+  message VARCHAR(500) NOT NULL,
+  dedupe_key VARCHAR(200) NOT NULL,
+  is_read BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE(user_id, dedupe_key)
+);

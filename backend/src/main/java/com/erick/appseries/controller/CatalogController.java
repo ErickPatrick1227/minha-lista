@@ -27,8 +27,20 @@ public class CatalogController {
     @GetMapping("/search")
     public List<Dtos.TitleSummaryDto> search(
             @RequestParam(name = "q", required = false) String query,
-            @RequestParam(name = "category", required = false) Category category) {
-        return catalogService.search(query, category);
+            @RequestParam(name = "category", required = false) Category category,
+            @RequestParam(name = "genre", required = false) String genre,
+            @RequestParam(name = "year", required = false) Integer year,
+            @RequestParam(name = "minRating", required = false) Double minRating) {
+        return catalogService.search(query, category).stream()
+                .filter(s -> genre == null || s.genres().stream().anyMatch(g -> g.equalsIgnoreCase(genre)))
+                .filter(s -> year == null || year.equals(s.year()))
+                .filter(s -> minRating == null || (s.voteAverage() != null && s.voteAverage() >= minRating))
+                .toList();
+    }
+
+    @GetMapping("/recommendations")
+    public List<Dtos.TitleSummaryDto> recommendations(@AuthenticationPrincipal Long userId) {
+        return catalogService.recommendations(userId);
     }
 
     @GetMapping("/suggestions")
