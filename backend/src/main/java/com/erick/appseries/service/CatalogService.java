@@ -116,10 +116,15 @@ public class CatalogService {
 
     public Dtos.TitleDetailDto detail(Long userId, MediaType mediaType, Long tmdbId) {
         Title title = resolveTitle(tmdbId, mediaType);
+        java.util.Map<Integer, Long> watchedBySeason = watchedEpisodeRepository
+                .findByUserIdAndTitleId(userId, title.getId()).stream()
+                .collect(java.util.stream.Collectors.groupingBy(
+                        episode -> episode.getSeasonNumber(), java.util.stream.Collectors.counting()));
         List<Dtos.SeasonSummaryDto> seasons = seasonRepository.findByTitleOrderBySeasonNumberAsc(title).stream()
                 .map(season -> new Dtos.SeasonSummaryDto(
                         season.getSeasonNumber(), season.getName(), season.getEpisodeCount(),
-                        season.getAirDate(), season.getPosterUrl()))
+                        season.getAirDate(), season.getPosterUrl(),
+                        watchedBySeason.getOrDefault(season.getSeasonNumber(), 0L)))
                 .toList();
         Dtos.NextEpisodeDto nextEpisode = title.getNextSeasonNumber() == null
                 ? null

@@ -33,7 +33,7 @@ export interface Providers {
 }
 export interface SeasonSummary {
   seasonNumber: number; name: string; episodeCount: number;
-  airDate: string | null; posterUrl: string | null;
+  airDate: string | null; posterUrl: string | null; watchedCount: number;
 }
 export interface LibraryEntry {
   id: number; tmdbId: number; mediaType: MediaType; category: Category; name: string;

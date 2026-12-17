@@ -209,8 +209,14 @@ export default function TitlePage() {
                 <div style={{ display: "flex", alignItems: "center" }}>
                   <button className="season-head" style={{ flex: 1 }} aria-expanded={open}
                     onClick={() => toggleSeason(season.seasonNumber)}>
-                    <span>{season.name || `Temporada ${season.seasonNumber}`}
-                      <span className="muted small" style={{ fontWeight: 400 }}> · {season.episodeCount} episódios</span></span>
+                    <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                      <span className={`season-check ${season.episodeCount > 0 && season.watchedCount >= season.episodeCount ? "season-check-done" : ""}`}
+                        aria-label={season.episodeCount > 0 && season.watchedCount >= season.episodeCount ? "Temporada assistida por completo" : "Temporada não concluída"}>
+                        {season.episodeCount > 0 && season.watchedCount >= season.episodeCount ? "✓" : ""}
+                      </span>
+                      <span>{season.name || `Temporada ${season.seasonNumber}`}
+                        <span className="muted small" style={{ fontWeight: 400 }}> · {season.watchedCount}/{season.episodeCount} episódios</span></span>
+                    </span>
                     <span aria-hidden="true">{open ? "▾" : "▸"}</span>
                   </button>
                   <button className="btn btn-ghost btn-sm" style={{ marginRight: 12 }} disabled={busy}

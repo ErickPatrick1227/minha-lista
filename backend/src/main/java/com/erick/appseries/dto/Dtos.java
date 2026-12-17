@@ -76,7 +76,8 @@ public final class Dtos {
             String name,
             Integer episodeCount,
             LocalDate airDate,
-            String posterUrl) {
+            String posterUrl,
+            long watchedCount) {
     }
 
     public record NextEpisodeDto(
