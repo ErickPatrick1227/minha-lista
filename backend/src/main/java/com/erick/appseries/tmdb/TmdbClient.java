@@ -41,16 +41,16 @@ public class TmdbClient {
                 .build();
     }
 
-    public TmdbModels.SearchResponse searchMulti(String query, int page) {
-        return search("/search/multi", query, page);
+    public TmdbModels.SearchResponse searchMulti(String query, int page, String language) {
+        return search("/search/multi", query, page, language);
     }
 
-    public TmdbModels.SearchResponse searchTv(String query, int page) {
-        return search("/search/tv", query, page);
+    public TmdbModels.SearchResponse searchTv(String query, int page, String language) {
+        return search("/search/tv", query, page, language);
     }
 
-    public TmdbModels.SearchResponse searchMovie(String query, int page) {
-        return search("/search/movie", query, page);
+    public TmdbModels.SearchResponse searchMovie(String query, int page, String language) {
+        return search("/search/movie", query, page, language);
     }
 
     public TmdbModels.SearchResponse trending(String mediaType) {
@@ -85,8 +85,9 @@ public class TmdbClient {
         return get("/tv/" + tmdbId + "/season/" + seasonNumber, baseParams(), TmdbModels.SeasonDetail.class);
     }
 
-    private TmdbModels.SearchResponse search(String path, String query, int page) {
+    private TmdbModels.SearchResponse search(String path, String query, int page, String language) {
         Map<String, String> params = baseParams();
+        params.put("language", language);
         params.put("query", query);
         params.put("page", String.valueOf(page));
         params.put("include_adult", "false");

@@ -74,20 +74,23 @@ public class CatalogService {
         }
         String term = query.trim();
         List<Dtos.TitleSummaryDto> results = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
         int maxPages = category == null ? 1 : MAX_SEARCH_PAGES;
-        for (int page = 1; page <= maxPages && results.size() < MAX_SEARCH_RESULTS; page++) {
-            TmdbModels.SearchResponse response = searchPage(term, category, page);
-            for (TmdbModels.SearchItem item : response.safeResults()) {
-                Dtos.TitleSummaryDto summary = toSummary(item, category);
-                if (summary != null) {
-                    results.add(summary);
-                    if (results.size() >= MAX_SEARCH_RESULTS) {
-                        break;
+        for (String language : List.of("pt-BR", "en-US")) {
+            for (int page = 1; page <= maxPages && results.size() < MAX_SEARCH_RESULTS; page++) {
+                TmdbModels.SearchResponse response = searchPage(term, category, page, language);
+                for (TmdbModels.SearchItem item : response.safeResults()) {
+                    Dtos.TitleSummaryDto summary = toSummary(item, category);
+                    if (summary != null && seen.add(summary.mediaType() + ":" + summary.tmdbId())) {
+                        results.add(summary);
+                        if (results.size() >= MAX_SEARCH_RESULTS) {
+                            break;
+                        }
                     }
                 }
-            }
-            if (response.totalPages() == null || page >= response.totalPages()) {
-                break;
+                if (response.totalPages() == null || page >= response.totalPages()) {
+                    break;
+                }
             }
         }
         return results;
@@ -206,14 +209,14 @@ public class CatalogService {
         titleCacheService.upsertFromDetail(detail, title.getMediaType());
     }
 
-    private TmdbModels.SearchResponse searchPage(String term, Category category, int page) {
+    private TmdbModels.SearchResponse searchPage(String term, Category category, int page, String language) {
         if (category == null || category == Category.ANIME) {
-            return tmdbClient.searchMulti(term, page);
+            return tmdbClient.searchMulti(term, page, language);
         }
         if (category == Category.FILME) {
-            return tmdbClient.searchMovie(term, page);
+            return tmdbClient.searchMovie(term, page, language);
         }
-        return tmdbClient.searchTv(term, page);
+        return tmdbClient.searchTv(term, page, language);
     }
 
     private void addSummaries(List<Dtos.TitleSummaryDto> results,
