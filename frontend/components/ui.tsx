@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import type { CatalogItem, Category, Stats } from "@/lib/types";
+import type { CatalogItem, Category, LibraryEntry, Stats } from "@/lib/types";
 import { CATEGORY_LABELS, titleHref } from "@/lib/types";
 
 export function Poster({ src, name, className = "poster" }: { src: string | null; name: string; className?: string }) {
@@ -88,6 +88,48 @@ function formatTime(minutes: number) {
   if (d) return `${d}d ${h}h`;
   if (h) return `${h}h ${m ? `${m}min` : ""}`.trim();
   return `${m} min`;
+}
+
+function WatchedRow({ entry }: { entry: LibraryEntry }) {
+  const progress = entry.mediaType === "TV" && entry.totalEpisodes > 0
+    ? `${entry.watchedEpisodes} de ${entry.totalEpisodes} episódios`
+    : entry.status === "COMPLETED" ? "Concluído" : "Assistindo";
+  return (
+    <Link href={titleHref(entry.mediaType, entry.tmdbId)} className="watched-card">
+      <Poster src={entry.posterUrl} name={entry.name} />
+      <div className="watched-info">
+        <span className="badge">{CATEGORY_LABELS[entry.category] || entry.category}</span>
+        <div className="card-title" style={{ marginTop: 6 }}>{entry.name}</div>
+        <div className="meta">
+          {entry.year && <span>{entry.year}</span>}
+          <span>{progress}</span>
+          {entry.rating ? <span className="vote">★ {entry.rating}</span> : null}
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+export function WatchedSplit() {
+  const [entries, setEntries] = useState<LibraryEntry[] | null>(null);
+  useEffect(() => {
+    api.library().then(setEntries).catch(() => setEntries([]));
+  }, []);
+  if (!entries) return null;
+  const series = entries.filter((e) => e.mediaType === "TV" && (e.status === "COMPLETED" || e.watchedEpisodes > 0));
+  const movies = entries.filter((e) => e.mediaType === "MOVIE" && e.status === "COMPLETED");
+  return (
+    <>
+      <h2>Séries assistidas ({series.length})</h2>
+      {series.length === 0
+        ? <p className="muted">Nenhuma série assistida ainda. Tudo que tem temporada entra aqui: série, anime e dorama.</p>
+        : <div className="watched-list">{series.map((e) => <WatchedRow key={e.id} entry={e} />)}</div>}
+      <h2>Filmes assistidos ({movies.length})</h2>
+      {movies.length === 0
+        ? <p className="muted">Nenhum filme assistido ainda.</p>
+        : <div className="watched-list">{movies.map((e) => <WatchedRow key={e.id} entry={e} />)}</div>}
+    </>
+  );
 }
 
 export function UserStats() {
