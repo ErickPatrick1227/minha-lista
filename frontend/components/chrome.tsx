@@ -14,7 +14,7 @@ const NAV = [
 
 export function BottomNav() {
   const pathname = usePathname();
-  if (pathname === "/login" || pathname === "/register") return null;
+  if (["/login", "/register", "/verificar-email", "/esqueci-senha"].includes(pathname)) return null;
   return (
     <nav className="bottom-nav" aria-label="Navegação principal">
       {NAV.map((item) => {
@@ -34,7 +34,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [ready, setReady] = useState(false);
-  const isPublic = pathname === "/login" || pathname === "/register";
+  const isPublic = ["/login", "/register", "/verificar-email", "/esqueci-senha"].includes(pathname);
   useEffect(() => {
     if (!isPublic && !getToken()) { router.replace("/login"); setReady(false); }
     else setReady(true);

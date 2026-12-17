@@ -38,6 +38,25 @@ public final class Dtos {
     public record AuthResponseDto(String token, UserDto user) {
     }
 
+    public record MessageDto(String email, String message) {
+    }
+
+    public record VerifyEmailRequest(
+            @NotBlank(message = "Informe seu e-mail.") @Email(message = "Informe um e-mail válido.") String email,
+            @NotBlank(message = "Informe o código.") String code) {
+    }
+
+    public record EmailRequest(
+            @NotBlank(message = "Informe seu e-mail.") @Email(message = "Informe um e-mail válido.") String email) {
+    }
+
+    public record ResetPasswordRequest(
+            @NotBlank(message = "Informe seu e-mail.") @Email(message = "Informe um e-mail válido.") String email,
+            @NotBlank(message = "Informe o código.") String code,
+            @NotBlank(message = "Informe a nova senha.")
+            @Size(min = 6, message = "A senha precisa ter pelo menos 6 caracteres.") String newPassword) {
+    }
+
     public record TitleSummaryDto(
             Long tmdbId,
             MediaType mediaType,

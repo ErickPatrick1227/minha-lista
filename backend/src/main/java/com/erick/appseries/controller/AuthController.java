@@ -23,8 +23,28 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<Dtos.AuthResponseDto> register(@Valid @RequestBody Dtos.RegisterRequest request) {
+    public ResponseEntity<Dtos.MessageDto> register(@Valid @RequestBody Dtos.RegisterRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
+    }
+
+    @PostMapping("/verify-email")
+    public Dtos.AuthResponseDto verifyEmail(@Valid @RequestBody Dtos.VerifyEmailRequest request) {
+        return authService.verifyEmail(request);
+    }
+
+    @PostMapping("/resend-code")
+    public Dtos.MessageDto resendCode(@Valid @RequestBody Dtos.EmailRequest request) {
+        return authService.resendCode(request);
+    }
+
+    @PostMapping("/forgot-password")
+    public Dtos.MessageDto forgotPassword(@Valid @RequestBody Dtos.EmailRequest request) {
+        return authService.forgotPassword(request);
+    }
+
+    @PostMapping("/reset-password")
+    public Dtos.AuthResponseDto resetPassword(@Valid @RequestBody Dtos.ResetPasswordRequest request) {
+        return authService.resetPassword(request);
     }
 
     @PostMapping("/login")

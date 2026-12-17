@@ -16,7 +16,15 @@ export default function LoginPage() {
     try {
       const res = await api.login(email.trim(), password);
       setToken(res.token); router.replace("/");
-    } catch (err) { setError(errorMessage(err)); setLoading(false); }
+    } catch (err) {
+      const message = errorMessage(err);
+      if (message.includes("Confirme seu e-mail")) {
+        await api.resendCode(email.trim()).catch(() => undefined);
+        router.replace(`/verificar-email?email=${encodeURIComponent(email.trim())}`);
+        return;
+      }
+      setError(message); setLoading(false);
+    }
   }
   return (
     <div className="form-card">
@@ -32,6 +40,7 @@ export default function LoginPage() {
       </form>
       <p className="muted small" style={{ textAlign: "center", marginTop: 18 }}>
         Ainda não tem conta? <Link href="/register" style={{ color: "var(--accent2)", fontWeight: 700 }}>Criar conta</Link>
+        <br /><Link href="/esqueci-senha" style={{ color: "var(--accent2)", fontWeight: 700 }}>Esqueci minha senha</Link>
       </p>
     </div>
   );

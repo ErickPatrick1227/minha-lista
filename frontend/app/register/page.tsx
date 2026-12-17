@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { api, errorMessage, setToken } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -16,13 +16,13 @@ export default function RegisterPage() {
     e.preventDefault(); setError(""); setLoading(true);
     try {
       const res = await api.register(name.trim(), email.trim(), password);
-      setToken(res.token); router.replace("/");
+      router.replace(`/verificar-email?email=${encodeURIComponent(res.email)}`);
     } catch (err) { setError(errorMessage(err)); setLoading(false); }
   }
   return (
     <div className="form-card">
       <h1>Criar conta</h1>
-      <p className="muted">Cadastro só para convidados: peça o código de convite a quem te chamou.</p>
+      <p className="muted">A gente manda um código de 6 dígitos pro seu e-mail pra confirmar que ele é seu mesmo.</p>
       {error && <div className="alert" role="alert">{error}</div>}
       <form onSubmit={submit}>
         <div className="field"><label htmlFor="name">Nome</label>

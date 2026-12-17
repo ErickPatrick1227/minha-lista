@@ -49,7 +49,15 @@ const body = (data: unknown): RequestInit => ({ method: "POST", body: JSON.strin
 
 export const api = {
   register: (name: string, email: string, password: string) =>
-    request<AuthResponse>("/auth/register", body({ name, email, password })),
+    request<{ email: string; message: string }>("/auth/register", body({ name, email, password })),
+  verifyEmail: (email: string, code: string) =>
+    request<AuthResponse>("/auth/verify-email", body({ email, code })),
+  resendCode: (email: string) =>
+    request<{ email: string; message: string }>("/auth/resend-code", body({ email })),
+  forgotPassword: (email: string) =>
+    request<{ email: string; message: string }>("/auth/forgot-password", body({ email })),
+  resetPassword: (email: string, code: string, newPassword: string) =>
+    request<AuthResponse>("/auth/reset-password", body({ email, code, newPassword })),
   login: (email: string, password: string) =>
     request<AuthResponse>("/auth/login", body({ email, password })),
   me: () => request<User>("/auth/me"),

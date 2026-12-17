@@ -3,7 +3,7 @@ package com.erick.appseries.config;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "app")
-public record AppProperties(Jwt jwt, Cors cors, Tmdb tmdb, Refresh refresh) {
+public record AppProperties(Jwt jwt, Cors cors, Tmdb tmdb, Refresh refresh, Mail mail) {
 
     public AppProperties {
         if (jwt == null) {
@@ -17,6 +17,9 @@ public record AppProperties(Jwt jwt, Cors cors, Tmdb tmdb, Refresh refresh) {
         }
         if (refresh == null) {
             refresh = new Refresh(null);
+        }
+        if (mail == null) {
+            mail = new Mail(null, null, null);
         }
     }
 
@@ -47,6 +50,14 @@ public record AppProperties(Jwt jwt, Cors cors, Tmdb tmdb, Refresh refresh) {
             if (apiKey == null) {
                 apiKey = "";
             }
+        }
+    }
+
+    public record Mail(String brevoApiKey, String fromEmail, String fromName) {
+        public Mail {
+            if (brevoApiKey == null) brevoApiKey = "";
+            if (fromEmail == null) fromEmail = "";
+            if (fromName == null || fromName.isBlank()) fromName = "Minha Lista";
         }
     }
 
