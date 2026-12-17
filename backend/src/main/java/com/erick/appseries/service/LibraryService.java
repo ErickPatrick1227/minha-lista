@@ -108,6 +108,30 @@ public class LibraryService {
         libraryEntryRepository.save(entry);
     }
 
+    public void markWatchedUpTo(Long userId, Long entryId, int seasonNumber, int episodeNumber) {
+        validateEpisodeNumbers(seasonNumber, episodeNumber);
+        LibraryEntry entry = findEntry(userId, entryId);
+        Title title = entry.getTitle();
+        catalogService.resolveTitle(title.getTmdbId(), title.getMediaType());
+        java.util.Set<String> already = watchedEpisodeRepository.findByUserIdAndTitleId(userId, title.getId()).stream()
+                .map(ep -> ep.getSeasonNumber() + ":" + ep.getEpisodeNumber())
+                .collect(Collectors.toSet());
+        User user = userRepository.getReferenceById(userId);
+        for (int s = 1; s <= seasonNumber; s++) {
+            int count = seasonRepository.findByTitleIdAndSeasonNumber(title.getId(), s)
+                    .map(season -> season.getEpisodeCount() == null ? 0 : season.getEpisodeCount())
+                    .orElse(0);
+            int limit = s == seasonNumber ? Math.min(episodeNumber, Math.max(count, episodeNumber)) : count;
+            for (int e = 1; e <= limit; e++) {
+                if (!already.contains(s + ":" + e)) {
+                    watchedEpisodeRepository.save(new WatchedEpisode(user, title, s, e));
+                }
+            }
+        }
+        entry.touch();
+        libraryEntryRepository.save(entry);
+    }
+
     public void unmarkEpisodeWatched(Long userId, Long entryId, int seasonNumber, int episodeNumber) {
         validateEpisodeNumbers(seasonNumber, episodeNumber);
         LibraryEntry entry = findEntry(userId, entryId);

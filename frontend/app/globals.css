@@ -141,3 +141,9 @@ h2{font-size:1.2rem;margin:1.4em 0 .6em}
 .nav-icon{font-size:1.25rem;line-height:1}
 .nav-active{color:var(--text)} .nav-active .nav-icon{color:var(--accent2)}
 .footer{color:#64748f;font-size:.78rem;text-align:center;line-height:1.7;margin-top:40px}
+
+.celebrate{position:relative;overflow:hidden;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:28px 20px;margin-top:16px;text-align:center;cursor:pointer}
+.celebrate-title{font-size:1.8rem;font-weight:800;margin:0 0 6px}
+.confetti{position:absolute;inset:0;pointer-events:none}
+.confetti span{position:absolute;top:-12px;width:8px;height:14px;border-radius:2px;opacity:0;animation:confetti-fall 2.6s ease-in forwards}
+@keyframes confetti-fall{0%{transform:translateY(0) rotate(0);opacity:1}100%{transform:translateY(220px) rotate(540deg);opacity:0}}

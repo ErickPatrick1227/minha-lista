@@ -103,7 +103,6 @@ function WatchedRow({ entry }: { entry: LibraryEntry }) {
         <div className="meta">
           {entry.year && <span>{entry.year}</span>}
           <span>{progress}</span>
-          {entry.rating ? <span className="vote">★ {entry.rating}</span> : null}
         </div>
       </div>
     </Link>

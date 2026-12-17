@@ -6,9 +6,14 @@ export const STATUS_LABELS: Record<LibraryStatus, string> = {
   WATCHING: "Assistindo",
   WANT_TO_WATCH: "Quero assistir",
   COMPLETED: "Concluído",
-  PAUSED: "Pausado",
-  DROPPED: "Abandonado",
+  PAUSED: "Assistindo",
+  DROPPED: "Assistindo",
 };
+export const STATUS_OPTIONS: [LibraryStatus, string][] = [
+  ["WATCHING", "Assistindo"],
+  ["WANT_TO_WATCH", "Quero assistir"],
+  ["COMPLETED", "Concluído"],
+];
 export const CATEGORY_LABELS: Record<Category, string> = {
   SERIE: "Série", FILME: "Filme", ANIME: "Anime", DORAMA: "Dorama",
 };

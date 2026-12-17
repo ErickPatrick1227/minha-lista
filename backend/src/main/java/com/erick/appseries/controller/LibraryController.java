@@ -68,6 +68,16 @@ public class LibraryController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/{id}/episodes/{season}/{episode}/watched-up-to")
+    public ResponseEntity<Void> markWatchedUpTo(
+            @AuthenticationPrincipal Long userId,
+            @PathVariable Long id,
+            @PathVariable int season,
+            @PathVariable int episode) {
+        libraryService.markWatchedUpTo(userId, id, season, episode);
+        return ResponseEntity.noContent().build();
+    }
+
     @DeleteMapping("/{id}/episodes/{season}/{episode}/watched")
     public ResponseEntity<Void> unmarkEpisodeWatched(
             @AuthenticationPrincipal Long userId,

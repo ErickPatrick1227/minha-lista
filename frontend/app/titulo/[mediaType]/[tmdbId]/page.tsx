@@ -3,11 +3,11 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import type { LibraryStatus, MediaType, Provider, SeasonDetail, TitleDetail } from "@/lib/types";
-import { CATEGORY_LABELS, STATUS_LABELS } from "@/lib/types";
-import { ErrorState, Loading, Poster, Stars } from "@/components/ui";
+import { CATEGORY_LABELS, STATUS_OPTIONS } from "@/lib/types";
+import { ErrorState, Loading, Poster } from "@/components/ui";
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const STATUSES = Object.entries(STATUS_LABELS) as [LibraryStatus, string][];
+const STATUSES = STATUS_OPTIONS;
 
 function ProviderGroup({ title, providers }: { title: string; providers: Provider[] }) {
   if (!providers?.length) return null;
@@ -39,6 +39,7 @@ export default function TitlePage() {
   const [openSeason, setOpenSeason] = useState<number | null>(null);
   const [seasonsData, setSeasonsData] = useState<Record<number, SeasonDetail>>({});
   const [loadingSeason, setLoadingSeason] = useState<number | null>(null);
+  const [celebrate, setCelebrate] = useState(false);
 
   const load = useCallback(async () => {
     setError("");
@@ -109,6 +110,17 @@ export default function TitlePage() {
         </div>
       </div>
 
+      {celebrate && (
+        <div className="celebrate" role="status" onClick={() => setCelebrate(false)}>
+          <div className="confetti" aria-hidden="true">
+            {Array.from({ length: 40 }).map((_, i) => (
+              <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 10) * 0.12}s`, background: ["#f43f5e","#f59e0b","#22c55e","#3b82f6","#a855f7"][i % 5] }} />
+            ))}
+          </div>
+          <p className="celebrate-title">🎉 Isso é tudo!</p>
+          <p className="muted">Você concluiu {title.name}. Toque para fechar.</p>
+        </div>
+      )}
       {error && <div className="alert" role="alert" style={{ marginTop: 16 }}>{error}</div>}
       {notice && <div className="alert alert-ok" role="status" style={{ marginTop: 16 }}>{notice}</div>}
 
@@ -128,6 +140,7 @@ export default function TitlePage() {
                 onChange={(e) => run(async () => {
                   const updated = await api.updateLibrary(library.id, { status: e.target.value as LibraryStatus });
                   setTitle((t) => (t ? { ...t, library: updated } : t));
+                  if (updated.status === "COMPLETED") setCelebrate(true);
                 }, "Status atualizado.")}>
                 {STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
@@ -158,15 +171,9 @@ export default function TitlePage() {
         </div>
 
         <div className="actions" style={{ marginTop: 0 }}>
-          <span className="small muted">Sua nota</span>
-          <Stars value={library?.rating ?? null} disabled={busy || !library}
-            onChange={(rating) => library && run(async () => {
-              const updated = await api.updateLibrary(library.id, { rating });
-              setTitle((t) => (t ? { ...t, library: updated } : t));
-            }, rating === 0 ? "Nota removida." : `Você deu ${rating} de 5.`)} />
-          {!library && <span className="small muted">Adicione à biblioteca para dar nota{mediaType === "TV" ? " e marcar episódios" : ""}.</span>}
+          {!library && mediaType === "TV" && <span className="small muted">Ou marque um episódio abaixo que ele entra na sua lista automaticamente.</span>}
           {library && mediaType === "TV" && library.totalEpisodes > 0 && (
-            <span className="small muted">{library.watchedEpisodes}/{library.totalEpisodes} episódios assistidos</span>
+            <span className="small muted">{Math.min(library.watchedEpisodes, library.totalEpisodes)}/{library.totalEpisodes} episódios assistidos</span>
           )}
           {mediaType === "MOVIE" && library && library.status !== "COMPLETED" && (
             <span className="small muted">Já assistiu? Mude o status para “Concluído”.</span>
@@ -211,7 +218,10 @@ export default function TitlePage() {
                       const id = await ensureLibraryId();
                       await api.setSeasonWatched(id, season.seasonNumber, !allWatched);
                       if (open || data) await refreshSeason(season.seasonNumber);
-                      await load();
+                      const fresh = await api.title(mediaType, tmdbId);
+                      setTitle(fresh);
+                      if (!allWatched && fresh.library && fresh.library.totalEpisodes > 0
+                          && fresh.library.watchedEpisodes >= fresh.library.totalEpisodes) setCelebrate(true);
                     }, allWatched ? "Temporada desmarcada." : "Temporada inteira marcada como assistida!")}>
                     {allWatched ? "Desmarcar temporada" : "Marcar temporada inteira"}
                   </button>
@@ -226,10 +236,19 @@ export default function TitlePage() {
                         setSeasonsData((s) => ({ ...s, [season.seasonNumber]: {
                           ...data, episodes: data.episodes.map((x) => x.episodeNumber === ep.episodeNumber ? { ...x, watched } : x),
                         } }));
+                        const previousUnwatched = watched && data.episodes.some((x) => x.episodeNumber < ep.episodeNumber && !x.watched);
+                        const markPrevious = previousUnwatched
+                          ? window.confirm("Você já assistiu os episódios anteriores também? Toque em OK para marcar todos até este, ou Cancelar para marcar só este.")
+                          : false;
                         run(async () => {
                           const id = await ensureLibraryId();
-                          await api.setEpisodeWatched(id, season.seasonNumber, ep.episodeNumber, watched);
-                          await load();
+                          if (markPrevious) await api.markWatchedUpTo(id, season.seasonNumber, ep.episodeNumber);
+                          else await api.setEpisodeWatched(id, season.seasonNumber, ep.episodeNumber, watched);
+                          if (markPrevious) await refreshSeason(season.seasonNumber);
+                          const fresh = await api.title(mediaType, tmdbId);
+                          setTitle(fresh);
+                          if (watched && fresh.library && fresh.library.totalEpisodes > 0
+                              && fresh.library.watchedEpisodes >= fresh.library.totalEpisodes) setCelebrate(true);
                         }).then((ok) => { if (!ok) refreshSeason(season.seasonNumber).catch(() => {}); });
                       }} />
                     {ep.stillUrl && /* eslint-disable-next-line @next/next/no-img-element */ <img src={ep.stillUrl} alt="" loading="lazy" />}

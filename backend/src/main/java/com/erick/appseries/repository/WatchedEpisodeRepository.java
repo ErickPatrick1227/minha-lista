@@ -18,7 +18,7 @@ public interface WatchedEpisodeRepository extends JpaRepository<WatchedEpisode, 
 
     long countByUserId(Long userId);
 
-    @Query("select w.title.id, count(w) from WatchedEpisode w where w.user.id = :userId group by w.title.id")
+    @Query("select w.title.id, count(w) from WatchedEpisode w where w.user.id = :userId and w.seasonNumber > 0 group by w.title.id")
     List<Object[]> countGroupedByTitle(@Param("userId") Long userId);
 
     @Modifying(flushAutomatically = true)

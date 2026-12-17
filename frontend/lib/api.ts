@@ -86,6 +86,8 @@ export const api = {
 
   setEpisodeWatched: (id: number, season: number, episode: number, watched: boolean) =>
     request<unknown>(`/library/${id}/episodes/${season}/${episode}/watched`, { method: watched ? "POST" : "DELETE" }),
+  markWatchedUpTo: (id: number, season: number, episode: number) =>
+    request<void>(`/library/${id}/episodes/${season}/${episode}/watched-up-to`, { method: "POST" }),
   setSeasonWatched: (id: number, season: number, watched: boolean) =>
     request<unknown>(`/library/${id}/seasons/${season}/watched`, { method: watched ? "POST" : "DELETE" }),
 

@@ -3,12 +3,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import type { LibraryEntry, LibraryStatus } from "@/lib/types";
-import { CATEGORY_LABELS, STATUS_LABELS, titleHref } from "@/lib/types";
-import { EmptyState, ErrorState, Loading, Poster, ProgressBar, Stars } from "@/components/ui";
+import { CATEGORY_LABELS, STATUS_LABELS, STATUS_OPTIONS, titleHref } from "@/lib/types";
+import { EmptyState, ErrorState, Loading, Poster, ProgressBar } from "@/components/ui";
 
 const TABS: { value: LibraryStatus | ""; label: string }[] = [
   { value: "", label: "Tudo" },
-  ...(Object.entries(STATUS_LABELS) as [LibraryStatus, string][]).map(([value, label]) => ({ value, label })),
+  ...STATUS_OPTIONS.map(([value, label]) => ({ value, label })),
 ];
 
 export default function ListaPage() {
@@ -60,7 +60,6 @@ export default function ListaPage() {
                       <span className="muted small">{item.watchedEpisodes}/{item.totalEpisodes} episódios</span>
                     </>
                   )}
-                  {item.rating != null && <div style={{ marginTop: 4 }}><Stars value={item.rating} /></div>}
                 </div>
               </Link>
             );
