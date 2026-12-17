@@ -1,6 +1,6 @@
 "use client";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import type { LibraryStatus, MediaType, Provider, SeasonDetail, TitleDetail } from "@/lib/types";
 import { CATEGORY_LABELS, STATUS_OPTIONS } from "@/lib/types";
@@ -40,6 +40,10 @@ export default function TitlePage() {
   const [seasonsData, setSeasonsData] = useState<Record<number, SeasonDetail>>({});
   const [loadingSeason, setLoadingSeason] = useState<number | null>(null);
   const [celebrate, setCelebrate] = useState(false);
+  const celebrateRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (celebrate) celebrateRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [celebrate]);
 
   const load = useCallback(async () => {
     setError("");
@@ -111,7 +115,7 @@ export default function TitlePage() {
       </div>
 
       {celebrate && (
-        <div className="celebrate" role="status" onClick={() => setCelebrate(false)}>
+        <div className="celebrate" role="status" ref={celebrateRef} onClick={() => setCelebrate(false)}>
           <div className="confetti" aria-hidden="true">
             {Array.from({ length: 40 }).map((_, i) => (
               <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 10) * 0.12}s`, background: ["#f43f5e","#f59e0b","#22c55e","#3b82f6","#a855f7"][i % 5] }} />
