@@ -276,7 +276,10 @@ public class CatalogService {
         }
         Category category = categoryClassifier.classify(
                 mediaType, item.safeGenreIds(), item.originalLanguage(), item.safeOriginCountry());
-        if (requestedCategory != null && category != requestedCategory) {
+        boolean matches = requestedCategory == null
+                    || category == requestedCategory
+                    || (requestedCategory == Category.FILME && mediaType == MediaType.MOVIE);
+        if (!matches) {
             return null;
         }
         return new Dtos.TitleSummaryDto(
