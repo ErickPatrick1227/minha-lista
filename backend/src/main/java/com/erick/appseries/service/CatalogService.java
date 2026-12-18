@@ -132,9 +132,11 @@ public class CatalogService {
                 TmdbModels.TitleDetail detail = seed.getMediaType() == MediaType.MOVIE
                         ? tmdbClient.movieDetail(seed.getTmdbId())
                         : tmdbClient.tvDetail(seed.getTmdbId());
-                if (detail.similar() != null) {
+                var fonte = detail.recommendations() != null && !detail.recommendations().safeResults().isEmpty()
+                        ? detail.recommendations() : detail.similar();
+                if (fonte != null) {
                     List<Dtos.TitleSummaryDto> similar = new ArrayList<>();
-                    addSummaries(similar, detail.similar().safeResults(), null, seed.getMediaType());
+                    addSummaries(similar, fonte.safeResults(), null, seed.getMediaType());
                     similar.forEach(item -> {
                         String key = item.mediaType() + ":" + item.tmdbId();
                         if (!owned.contains(key) && seen.add(key)) {
@@ -194,9 +196,11 @@ public class CatalogService {
                         .map(v -> "https://www.youtube.com/watch?v=" + v.key())
                         .findFirst().orElse(null);
             }
-            if (extra.similar() != null) {
+            var parecidos = extra.recommendations() != null && !extra.recommendations().safeResults().isEmpty()
+                    ? extra.recommendations() : extra.similar();
+            if (parecidos != null) {
                 List<Dtos.TitleSummaryDto> sim = new ArrayList<>();
-                addSummaries(sim, extra.similar().safeResults(), null, mediaType);
+                addSummaries(sim, parecidos.safeResults(), null, mediaType);
                 similar = sim.stream().limit(12).toList();
             }
             if (mediaType == MediaType.MOVIE && extra.belongsToCollection() != null

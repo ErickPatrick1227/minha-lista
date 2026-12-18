@@ -90,6 +90,7 @@ public final class TmdbModels {
             Credits credits,
             Videos videos,
             SearchResponse similar,
+            SearchResponse recommendations,
             @JsonProperty("belongs_to_collection") CollectionRef belongsToCollection) {
 
         public String displayName() {
