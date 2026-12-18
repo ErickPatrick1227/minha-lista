@@ -39,6 +39,9 @@ h2{font-size:1.2rem;margin:1.4em 0 .6em}
 
 /* cards / grades */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:16px}
+.grid-sm{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px}
+.grid-sm .card-body{padding:8px}
+.grid-sm .card-title{font-size:.9rem}
 @media(min-width:720px){.grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;display:block;transition:.15s}
 .card:hover{transform:translateY(-3px);border-color:#3a4a6e}
@@ -152,3 +155,9 @@ h2{font-size:1.2rem;margin:1.4em 0 .6em}
 .season-check-done{background:#16a34a;border-color:#16a34a}
 
 @media(max-width:480px){.season .btn-ghost{white-space:normal;text-align:right}}
+.month-chart{display:flex;align-items:flex-end;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 14px 10px}
+.month-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.month-bar{width:100%;max-width:44px;background:var(--accent);border-radius:6px 6px 0 0}
+.month-count{font-weight:700;font-size:.85rem}
+.month-label{color:var(--muted);font-size:.75rem;text-transform:capitalize}
+.episode-future{opacity:.65}

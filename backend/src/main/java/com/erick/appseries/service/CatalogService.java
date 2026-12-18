@@ -179,6 +179,7 @@ public class CatalogService {
         List<Dtos.CastDto> cast = List.of();
         String trailerUrl = null;
         List<Dtos.TitleSummaryDto> similar = List.of();
+        Dtos.CollectionDto collection = null;
         try {
             TmdbModels.TitleDetail extra = mediaType == MediaType.MOVIE
                     ? tmdbClient.movieDetail(tmdbId) : tmdbClient.tvDetail(tmdbId);
@@ -198,6 +199,10 @@ public class CatalogService {
                 addSummaries(sim, extra.similar().safeResults(), null, mediaType);
                 similar = sim.stream().limit(12).toList();
             }
+            if (mediaType == MediaType.MOVIE && extra.belongsToCollection() != null
+                    && extra.belongsToCollection().id() != null) {
+                collection = collectionOf(extra.belongsToCollection(), tmdbId);
+            }
         } catch (RuntimeException ignored) {
         }
         return new Dtos.TitleDetailDto(
@@ -206,7 +211,32 @@ public class CatalogService {
                 title.getReleaseYear(), title.getVoteAverage(), titleCacheService.readGenres(title),
                 title.getStatus(), title.getNumberOfSeasons(), title.getNumberOfEpisodes(),
                 title.getRuntimeMinutes(), seasons, nextEpisode,
-                titleCacheService.providersDto(title), cast, trailerUrl, similar, library);
+                titleCacheService.providersDto(title), cast, trailerUrl, similar, collection, library);
+    }
+
+    private Dtos.CollectionDto collectionOf(TmdbModels.CollectionRef ref, Long currentTmdbId) {
+        try {
+            TmdbModels.CollectionDetail detail = tmdbClient.collection(ref.id());
+            List<TmdbModels.SearchItem> parts = new ArrayList<>(detail.safeParts());
+            parts.removeIf(part -> currentTmdbId.equals(part.id()));
+            parts.sort(java.util.Comparator.comparing(
+                    TmdbModels.SearchItem::date,
+                    java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())));
+            List<Dtos.TitleSummaryDto> items = new ArrayList<>();
+            for (TmdbModels.SearchItem part : parts) {
+                Dtos.TitleSummaryDto summary = toSummary(part, null, MediaType.MOVIE);
+                if (summary != null) {
+                    items.add(summary);
+                }
+            }
+            if (items.isEmpty()) {
+                return null;
+            }
+            String name = detail.name() != null ? detail.name() : ref.name();
+            return new Dtos.CollectionDto(name, items);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
     }
 
     public Dtos.SeasonDetailDto season(Long userId, Long tmdbId, int seasonNumber) {

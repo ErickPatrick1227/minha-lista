@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { api, isApiSlow, subscribeSlowApi } from "@/lib/api";
 import type { CatalogItem, Category, LibraryEntry, Stats } from "@/lib/types";
 import { CATEGORY_LABELS, categoryLabel, titleHref } from "@/lib/types";
 
@@ -14,7 +14,15 @@ export function Poster({ src, name, className = "poster" }: { src: string | null
 }
 
 export function Loading({ text = "Carregando…" }: { text?: string }) {
-  return <div className="state" role="status"><div className="spinner" aria-hidden="true" /><p>{text}</p></div>;
+  const [slow, setSlow] = useState(isApiSlow());
+  useEffect(() => subscribeSlowApi(setSlow), []);
+  return (
+    <div className="state" role="status">
+      <div className="spinner" aria-hidden="true" />
+      <p>{slow ? "Acordando o servidor, pode levar até 1 minuto…" : text}</p>
+      {slow && <p className="small">O servidor gratuito dorme quando ninguém usa. Já já abre.</p>}
+    </div>
+  );
 }
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return <div className="state" role="alert"><p className="state-title">Ops!</p><p>{message}</p>
@@ -43,9 +51,9 @@ export function ProgressBar({ percent }: { percent: number }) {
     <div className="progress-fill" style={{ width: `${p}%` }} /></div>;
 }
 
-export function TitleGrid({ items }: { items: CatalogItem[] }) {
+export function TitleGrid({ items, small = false }: { items: CatalogItem[]; small?: boolean }) {
   return (
-    <div className="grid">
+    <div className={small ? "grid grid-sm" : "grid"}>
       {items.map((item) => (
         <Link key={`${item.mediaType}-${item.tmdbId}`} href={titleHref(item.mediaType, item.tmdbId)} className="card">
           <Poster src={item.posterUrl} name={item.name} />
@@ -144,6 +152,44 @@ export function UserStats() {
       <div className="stat"><b>{formatTime(stats.totalMinutes)}</b><span>Tempo assistindo</span></div>
       <div className="stat"><b>{stats.titlesInLibrary}</b><span>Títulos na biblioteca</span></div>
       <div className="stat"><b>{stats.completedTitles}</b><span>Concluídos</span></div>
+    </section>
+  );
+}
+
+export function MonthlyStats() {
+  const [data, setData] = useState<{ episodesByMonth: Record<string, number>; moviesByMonth?: Record<string, number> } | null>(null);
+  useEffect(() => {
+    api.extraStats().then(setData).catch(() => setData(null));
+  }, []);
+  if (!data) return null;
+  const months: { key: string; label: string; episodes: number; movies: number }[] = [];
+  const now = new Date();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    months.push({
+      key,
+      label: d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", ""),
+      episodes: data.episodesByMonth?.[key] || 0,
+      movies: data.moviesByMonth?.[key] || 0,
+    });
+  }
+  const max = Math.max(1, ...months.map((m) => m.episodes + m.movies));
+  if (months.every((m) => m.episodes + m.movies === 0)) return null;
+  return (
+    <section aria-label="Assistido por mês">
+      <h2>Por mês</h2>
+      <div className="month-chart">
+        {months.map((m) => (
+          <div className="month-col" key={m.key}
+            title={`${m.episodes} episódios e ${m.movies} filmes`}>
+            <span className="month-count">{m.episodes + m.movies || ""}</span>
+            <div className="month-bar" style={{ height: `${Math.max(4, ((m.episodes + m.movies) / max) * 72)}px` }} />
+            <span className="month-label">{m.label}</span>
+          </div>
+        ))}
+      </div>
+      <p className="muted small">Episódios + filmes marcados em cada mês, últimos 6 meses.</p>
     </section>
   );
 }

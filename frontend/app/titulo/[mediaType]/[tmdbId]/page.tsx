@@ -4,9 +4,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import type { LibraryStatus, MediaType, Provider, SeasonDetail, TitleDetail } from "@/lib/types";
 import { categoryLabel, STATUS_OPTIONS } from "@/lib/types";
-import { ErrorState, Loading, Poster } from "@/components/ui";
+import { ErrorState, Loading, Poster, TitleGrid } from "@/components/ui";
 
 const pad = (n: number) => String(n).padStart(2, "0");
+const isFutureEpisode = (airDate: string | null) => {
+  if (!airDate) return false;
+  const today = new Date();
+  const todayKey = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+  return airDate.slice(0, 10) > todayKey;
+};
 const STATUSES = STATUS_OPTIONS;
 
 function ProviderGroup({ title, providers }: { title: string; providers: Provider[] }) {
@@ -232,16 +238,23 @@ export default function TitlePage() {
       {!!title.cast?.length && (<section><h2>Elenco</h2><div className="actions">
         {title.cast.map((c, i) => <span key={i} className="badge">{c.name}{c.character ? ` · ${c.character}` : ""}</span>)}
       </div></section>)}
-      {!!title.similar?.length && (<section><h2>Parecidos com esse</h2><div className="actions">
-        {title.similar.map(s => <a key={`${s.mediaType}-${s.tmdbId}`} className="btn btn-sm" href={`/titulo/${s.mediaType === "MOVIE" ? "movie" : "tv"}/${s.tmdbId}`}>{s.name}</a>)}
-      </div></section>)}
+      {!!title.collection?.items?.length && (<section>
+        <h2>{title.collection.name ? `Franquia: ${title.collection.name}` : "Continuidade"}</h2>
+        <p className="muted small">Os outros filmes dessa franquia, em ordem de lançamento.</p>
+        <TitleGrid items={title.collection.items} small />
+      </section>)}
+      {!!title.similar?.length && (<section><h2>Parecidos com esse</h2>
+        <TitleGrid items={title.similar} small />
+      </section>)}
       {mediaType === "TV" && title.seasons?.length > 0 && (
         <section aria-label="Temporadas e episódios">
           <h2>Temporadas</h2>
           {title.seasons.map((season) => {
             const data = seasonsData[season.seasonNumber];
             const open = openSeason === season.seasonNumber;
-            const allWatched = (season.episodeCount > 0 && season.watchedCount >= season.episodeCount) || (!!data?.episodes.length && data.episodes.every((e) => e.watched));
+            const airedEpisodes = data?.episodes.filter((e) => !isFutureEpisode(e.airDate));
+            const allWatched = (season.episodeCount > 0 && season.watchedCount >= season.episodeCount)
+              || (!!airedEpisodes?.length && airedEpisodes.every((e) => e.watched));
             return (
               <div className="season" key={season.seasonNumber}>
                 <div style={{ display: "flex", alignItems: "center" }}>
@@ -271,9 +284,12 @@ export default function TitlePage() {
                   </button>
                 </div>
                 {open && loadingSeason === season.seasonNumber && <Loading text="Carregando episódios…" />}
-                {open && data && data.episodes.map((ep) => (
-                  <div className={`episode ${ep.watched ? "episode-watched" : ""}`} key={ep.episodeNumber}>
-                    <input type="checkbox" checked={ep.watched} disabled={busy}
+                {open && data && data.episodes.map((ep) => {
+                  const future = isFutureEpisode(ep.airDate) && !ep.watched;
+                  return (
+                  <div className={`episode ${ep.watched ? "episode-watched" : ""} ${future ? "episode-future" : ""}`} key={ep.episodeNumber}>
+                    <input type="checkbox" checked={ep.watched} disabled={busy || future}
+                      title={future ? "Esse episódio ainda não estreou" : undefined}
                       aria-label={`Marcar S${pad(season.seasonNumber)}E${pad(ep.episodeNumber)} como assistido`}
                       onChange={(e) => {
                         const watched = e.target.checked;
@@ -306,11 +322,13 @@ export default function TitlePage() {
                       <div className="muted small">
                         {ep.airDate && new Date(`${ep.airDate.slice(0, 10)}T00:00:00`).toLocaleDateString("pt-BR")}
                         {ep.runtimeMinutes ? ` · ${ep.runtimeMinutes} min` : ""}
+                        {future && <> · <span className="badge badge-soon">Ainda não estreou</span></>}
                       </div>
                       {ep.overview && <p className="muted small" style={{ lineHeight: 1.55, margin: "6px 0 0" }}>{ep.overview}</p>}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
                 {open && data && data.episodes.length === 0 && <p className="muted" style={{ padding: "0 16px 16px" }}>Nenhum episódio listado nesta temporada ainda.</p>}
               </div>
             );

@@ -89,7 +89,8 @@ public final class TmdbModels {
             @JsonProperty("release_dates") ReleaseDates releaseDates,
             Credits credits,
             Videos videos,
-            SearchResponse similar) {
+            SearchResponse similar,
+            @JsonProperty("belongs_to_collection") CollectionRef belongsToCollection) {
 
         public String displayName() {
             return name != null ? name : title;
@@ -149,6 +150,17 @@ public final class TmdbModels {
                     .filter(result -> "BR".equals(result.iso31661()))
                     .flatMap(result -> result.safeReleaseDates().stream())
                     .toList();
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record CollectionRef(Long id, String name) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record CollectionDetail(Long id, String name, List<SearchItem> parts) {
+        public List<SearchItem> safeParts() {
+            return parts == null ? List.of() : parts;
         }
     }
 

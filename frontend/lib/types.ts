@@ -51,7 +51,9 @@ export interface TitleDetail extends CatalogItem {
   runtimeMinutes: number | null; seasons: SeasonSummary[];
   nextEpisode: { seasonNumber: number; episodeNumber: number; name: string; airDate: string | null } | null;
   providers: Providers | null; cast?: { name: string; character: string | null; photoUrl: string | null }[];
-  trailerUrl?: string | null; similar?: CatalogItem[]; library: LibraryEntry | null;
+  trailerUrl?: string | null; similar?: CatalogItem[];
+  collection?: { name: string | null; items: CatalogItem[] } | null;
+  library: LibraryEntry | null;
 }
 export interface Episode {
   episodeNumber: number; name: string; overview: string | null;
@@ -79,7 +81,7 @@ export interface Stats {
 export const mediaPath = (m: MediaType) => (m === "MOVIE" ? "movie" : "tv");
 export const titleHref = (m: MediaType, id: number) => `/titulo/${mediaPath(m)}/${id}`;
 
-export interface AppNotification { id: number; tmdbId: number | null; mediaType: MediaType | null; message: string; read: boolean; createdAt: string }
+export interface AppNotification { id: number; tmdbId: number | null; mediaType: MediaType | null; message: string; read: boolean; createdAt: string; releaseDate?: string | null }
 export interface CalendarItem { tmdbId: number; mediaType: MediaType; category: Category; name: string; posterUrl: string | null; seasonNumber: number | null; episodeNumber: number | null; episodeName: string | null; date: string; platformName: string | null }
-export interface HistoryItem { tmdbId: number; mediaType: MediaType; category: Category; name: string; posterUrl: string | null; seasonNumber: number; episodeNumber: number; watchedAt: string }
+export interface HistoryItem { tmdbId: number; mediaType: MediaType; category: Category; name: string; posterUrl: string | null; seasonNumber: number | null; episodeNumber: number | null; watchedAt: string; episodeCount?: number }
 export interface CustomList { id: number; name: string; items: LibraryEntry[] }

@@ -81,6 +81,10 @@ public class TmdbClient {
         return get("/movie/" + tmdbId, params, TmdbModels.TitleDetail.class);
     }
 
+    public TmdbModels.CollectionDetail collection(Long collectionId) {
+        return get("/collection/" + collectionId, baseParams(), TmdbModels.CollectionDetail.class);
+    }
+
     public TmdbModels.SeasonDetail tvSeason(Long tmdbId, int seasonNumber) {
         return get("/tv/" + tmdbId + "/season/" + seasonNumber, baseParams(), TmdbModels.SeasonDetail.class);
     }
