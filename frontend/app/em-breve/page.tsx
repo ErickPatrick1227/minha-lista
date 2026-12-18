@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import type { UpcomingItem } from "@/lib/types";
-import { CATEGORY_LABELS, titleHref } from "@/lib/types";
+import { CATEGORY_LABELS, categoryLabel, titleHref } from "@/lib/types";
 import { EmptyState, ErrorState, Loading, Poster } from "@/components/ui";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -54,7 +54,7 @@ export default function EmBrevePage() {
                   <Poster src={item.posterUrl} name={item.name} />
                 </Link>
                 <div className="continue-main">
-                  <span className="badge">{CATEGORY_LABELS[item.category] || item.category}</span>
+                  <span className="badge">{categoryLabel(item.category, item.mediaType)}</span>
                   <div className="card-title" style={{ marginTop: 6 }}>
                     <Link href={titleHref(item.mediaType, item.tmdbId)}>{item.name}</Link>
                   </div>
