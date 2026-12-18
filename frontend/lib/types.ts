@@ -17,6 +17,10 @@ export const STATUS_OPTIONS: [LibraryStatus, string][] = [
 export const CATEGORY_LABELS: Record<Category, string> = {
   SERIE: "Série", FILME: "Filme", ANIME: "Anime", DORAMA: "Dorama",
 };
+export function categoryLabel(category: Category, mediaType?: MediaType): string {
+  if (category === "ANIME" && mediaType === "MOVIE") return "Filme · Anime";
+  return CATEGORY_LABELS[category] || category;
+}
 
 export interface User { id: number; name: string; email: string }
 export interface AuthResponse { token: string; user: User }
