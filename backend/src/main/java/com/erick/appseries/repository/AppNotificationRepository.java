@@ -7,4 +7,5 @@ public interface AppNotificationRepository extends JpaRepository<AppNotification
  boolean existsByUserIdAndDedupeKey(Long userId,String dedupeKey);
  Optional<AppNotification> findByIdAndUserId(Long id,Long userId);
  long countByUserIdAndReadFalse(Long userId);
+ void deleteByUserId(Long userId);
 }
