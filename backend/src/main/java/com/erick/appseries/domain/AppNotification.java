@@ -13,5 +13,5 @@ public class AppNotification {
  protected AppNotification(){}
  public AppNotification(User user,Title title,String message,String dedupeKey){this.user=user;this.title=title;this.message=message;this.dedupeKey=dedupeKey;}
  public Long getId(){return id;} public Title getTitle(){return title;} public String getMessage(){return message;}
- public boolean isRead(){return read;} public void setRead(boolean read){this.read=read;} public Instant getCreatedAt(){return createdAt;}
+ public String getDedupeKey(){return dedupeKey;} public boolean isRead(){return read;} public void setRead(boolean read){this.read=read;} public Instant getCreatedAt(){return createdAt;}
 }
