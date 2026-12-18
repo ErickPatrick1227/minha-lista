@@ -19,6 +19,23 @@ export default function BuscarPage() {
   const seq = useRef(0);
 
   useEffect(() => {
+    const saved = sessionStorage.getItem("busca");
+    if (saved) {
+      try {
+        const { q, c } = JSON.parse(saved);
+        if (q) setQuery(q);
+        if (c) setCategory(c);
+      } catch {}
+    }
+  }, []);
+
+  const restored = useRef(false);
+  useEffect(() => {
+    if (!restored.current) { restored.current = true; return; }
+    sessionStorage.setItem("busca", JSON.stringify({ q: query, c: category }));
+  }, [query, category]);
+
+  useEffect(() => {
     const q = query.trim();
     if (!q) { setResults(null); setError(""); setLoading(false); return; }
     setLoading(true);

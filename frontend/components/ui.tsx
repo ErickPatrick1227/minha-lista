@@ -91,11 +91,7 @@ export function Suggestions({ title = "Em alta esta semana", category = "" }:
 }
 
 function formatTime(minutes: number) {
-  if (!minutes) return "0 min";
-  const d = Math.floor(minutes / 1440), h = Math.floor((minutes % 1440) / 60), m = minutes % 60;
-  if (d) return `${d}d ${h}h`;
-  if (h) return `${h}h ${m ? `${m}min` : ""}`.trim();
-  return `${m} min`;
+  return `${(minutes || 0).toLocaleString("pt-BR")} min`;
 }
 
 function WatchedRow({ entry }: { entry: LibraryEntry }) {
