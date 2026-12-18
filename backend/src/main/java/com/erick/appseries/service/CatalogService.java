@@ -196,16 +196,21 @@ public class CatalogService {
                         .map(v -> "https://www.youtube.com/watch?v=" + v.key())
                         .findFirst().orElse(null);
             }
+            if (mediaType == MediaType.MOVIE && extra.belongsToCollection() != null
+                    && extra.belongsToCollection().id() != null) {
+                collection = collectionOf(extra.belongsToCollection(), tmdbId);
+            }
             var parecidos = extra.recommendations() != null && !extra.recommendations().safeResults().isEmpty()
                     ? extra.recommendations() : extra.similar();
             if (parecidos != null) {
                 List<Dtos.TitleSummaryDto> sim = new ArrayList<>();
                 addSummaries(sim, parecidos.safeResults(), null, mediaType);
-                similar = sim.stream().limit(12).toList();
-            }
-            if (mediaType == MediaType.MOVIE && extra.belongsToCollection() != null
-                    && extra.belongsToCollection().id() != null) {
-                collection = collectionOf(extra.belongsToCollection(), tmdbId);
+                var daFranquia = collection == null ? java.util.Set.<Long>of()
+                        : collection.items().stream().map(Dtos.TitleSummaryDto::tmdbId)
+                                .collect(java.util.stream.Collectors.toSet());
+                similar = sim.stream()
+                        .filter(item -> !daFranquia.contains(item.tmdbId()))
+                        .limit(12).toList();
             }
         } catch (RuntimeException ignored) {
         }
