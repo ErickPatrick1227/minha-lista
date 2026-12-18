@@ -53,8 +53,7 @@ public class ExtraService {
         User user = users.getReferenceById(userId);
         for (LibraryEntry entry : library.findByUserIdOrderByUpdatedAtDesc(userId)) {
             Title t = entry.getTitle();
-            LocalDate date = t.isConfirmedInBrazil() && t.getBrazilReleaseDate() != null
-                    ? t.getBrazilReleaseDate() : t.getNextAirDate();
+            LocalDate date = t.isConfirmedInBrazil() ? t.getBrazilReleaseDate() : null;
             if (date == null || entry.getStatus() == LibraryStatus.DROPPED) continue;
             if (date.equals(today) || date.equals(today.plusDays(1))) {
                 String when = date.equals(today) ? "hoje" : "amanhã";
@@ -76,13 +75,12 @@ public class ExtraService {
         return library.findByUserIdOrderByUpdatedAtDesc(userId).stream()
                 .map(LibraryEntry::getTitle)
                 .filter(t -> {
-                    LocalDate d = t.isConfirmedInBrazil() && t.getBrazilReleaseDate() != null
-                            ? t.getBrazilReleaseDate() : t.getNextAirDate();
-                    return d != null && !d.isBefore(today.minusDays(7)) && d.isBefore(today.plusDays(90));
+                    LocalDate d = t.isConfirmedInBrazil() ? t.getBrazilReleaseDate() : null;
+                    return d != null && !d.isBefore(today) && d.isBefore(today.plusDays(90));
                 })
                 .map(t -> new Dtos.CalendarDto(t.getTmdbId(), t.getMediaType(), t.getCategory(), t.getName(),
                         t.getPosterUrl(), t.getNextSeasonNumber(), t.getNextEpisodeNumber(), t.getNextEpisodeName(),
-                        t.isConfirmedInBrazil() && t.getBrazilReleaseDate() != null ? t.getBrazilReleaseDate() : t.getNextAirDate(),
+                        t.getBrazilReleaseDate(),
                         t.getPlatformName()))
                 .sorted(Comparator.comparing(Dtos.CalendarDto::date)).toList();
     }

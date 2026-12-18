@@ -8,6 +8,8 @@ import com.erick.appseries.domain.User;
 import com.erick.appseries.domain.WatchedEpisode;
 import com.erick.appseries.dto.Dtos;
 import com.erick.appseries.exception.ApiException;
+import com.erick.appseries.repository.AppNotificationRepository;
+import com.erick.appseries.repository.CustomListRepository;
 import com.erick.appseries.repository.LibraryEntryRepository;
 import com.erick.appseries.repository.SeasonRepository;
 import com.erick.appseries.repository.UserRepository;
@@ -29,19 +31,25 @@ public class LibraryService {
     private final UserRepository userRepository;
     private final CatalogService catalogService;
     private final LibraryEntryMapper libraryEntryMapper;
+    private final CustomListRepository customListRepository;
+    private final AppNotificationRepository appNotificationRepository;
 
     public LibraryService(LibraryEntryRepository libraryEntryRepository,
                           WatchedEpisodeRepository watchedEpisodeRepository,
                           SeasonRepository seasonRepository,
                           UserRepository userRepository,
                           CatalogService catalogService,
-                          LibraryEntryMapper libraryEntryMapper) {
+                          LibraryEntryMapper libraryEntryMapper,
+                          CustomListRepository customListRepository,
+                          AppNotificationRepository appNotificationRepository) {
         this.libraryEntryRepository = libraryEntryRepository;
         this.watchedEpisodeRepository = watchedEpisodeRepository;
         this.seasonRepository = seasonRepository;
         this.userRepository = userRepository;
         this.catalogService = catalogService;
         this.libraryEntryMapper = libraryEntryMapper;
+        this.customListRepository = customListRepository;
+        this.appNotificationRepository = appNotificationRepository;
     }
 
     @Transactional(readOnly = true)
@@ -63,7 +71,10 @@ public class LibraryService {
         User user = userRepository.getReferenceById(userId);
         LibraryStatus status = request.status() == null ? LibraryStatus.WANT_TO_WATCH : request.status();
         LibraryEntry entry = libraryEntryRepository.save(new LibraryEntry(user, title, status));
-        return libraryEntryMapper.toDto(entry, 0L);
+        if (status == LibraryStatus.COMPLETED) {
+            markAllEpisodesWatched(userId, entry);
+        }
+        return libraryEntryMapper.toDto(entry, libraryEntryMapper.watchedCountsByTitle(userId));
     }
 
     public Dtos.LibraryEntryDto patch(Long userId, Long entryId, Dtos.PatchLibraryRequest request) {
@@ -77,7 +88,7 @@ public class LibraryService {
             if (request.status() == LibraryStatus.COMPLETED) {
                 markAllEpisodesWatched(userId, entry);
             } else if (previous == LibraryStatus.COMPLETED
-                    && request.status() == LibraryStatus.WATCHING) {
+                    && request.status() != LibraryStatus.COMPLETED) {
                 watchedEpisodeRepository.deleteByUserIdAndTitleId(userId, entry.getTitle().getId());
             }
         }
@@ -133,6 +144,7 @@ public class LibraryService {
             watchedEpisodeRepository.save(
                     new WatchedEpisode(user, entry.getTitle(), seasonNumber, episodeNumber));
         }
+        syncStatus(userId, entry);
         entry.touch();
         libraryEntryRepository.save(entry);
     }
@@ -157,6 +169,7 @@ public class LibraryService {
                 }
             }
         }
+        syncStatus(userId, entry);
         entry.touch();
         libraryEntryRepository.save(entry);
     }
@@ -166,6 +179,7 @@ public class LibraryService {
         LibraryEntry entry = findEntry(userId, entryId);
         watchedEpisodeRepository.deleteByUserIdAndTitleIdAndSeasonNumberAndEpisodeNumber(
                 userId, entry.getTitle().getId(), seasonNumber, episodeNumber);
+        syncStatus(userId, entry);
         entry.touch();
         libraryEntryRepository.save(entry);
     }
@@ -194,6 +208,7 @@ public class LibraryService {
                         new WatchedEpisode(user, title, seasonNumber, episodeNumber));
             }
         }
+        syncStatus(userId, entry);
         entry.touch();
         libraryEntryRepository.save(entry);
     }
@@ -205,13 +220,32 @@ public class LibraryService {
         LibraryEntry entry = findEntry(userId, entryId);
         watchedEpisodeRepository.deleteByUserIdAndTitleIdAndSeasonNumber(
                 userId, entry.getTitle().getId(), seasonNumber);
+        syncStatus(userId, entry);
         entry.touch();
         libraryEntryRepository.save(entry);
+    }
+
+
+    private void syncStatus(Long userId, LibraryEntry entry) {
+        long total = seasonRepository.findByTitleIdInOrderBySeasonNumberAsc(List.of(entry.getTitle().getId())).stream()
+                .filter(s -> s.getSeasonNumber() != null && s.getSeasonNumber() > 0)
+                .mapToLong(s -> s.getEpisodeCount() == null ? 0 : s.getEpisodeCount()).sum();
+        long watched = watchedEpisodeRepository.findByUserIdAndTitleId(userId, entry.getTitle().getId()).stream()
+                .filter(ep -> ep.getSeasonNumber() != null && ep.getSeasonNumber() > 0).count();
+        if (total > 0 && watched >= total) {
+            entry.setStatus(LibraryStatus.COMPLETED);
+        } else if (watched > 0) {
+            entry.setStatus(LibraryStatus.WATCHING);
+        } else if (entry.getStatus() == LibraryStatus.COMPLETED) {
+            entry.setStatus(LibraryStatus.WATCHING);
+        }
     }
 
     public void deleteAllUserData(Long userId, String confirmation) {
         ConfirmationValidator.validate(confirmation);
         watchedEpisodeRepository.deleteByUserId(userId);
+        appNotificationRepository.deleteByUserId(userId);
+        customListRepository.deleteByUserId(userId);
         libraryEntryRepository.deleteByUserId(userId);
     }
 
