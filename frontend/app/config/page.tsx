@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, clearToken, errorMessage } from "@/lib/api";
 import type { User } from "@/lib/types";
-import { ErrorState, Loading, UserStats, WatchedSplit } from "@/components/ui";
+import { ErrorState, Loading, MonthlyStats, UserStats, WatchedSplit } from "@/components/ui";
 
 export default function ConfigPage() {
   const router = useRouter();
@@ -56,6 +56,7 @@ export default function ConfigPage() {
 
       <h2>Suas estatísticas</h2>
       <UserStats key={`stats-${statsKey}`} />
+      <MonthlyStats key={`monthly-${statsKey}`} />
       <WatchedSplit key={`watched-${statsKey}`} />
 
       <section className="panel">

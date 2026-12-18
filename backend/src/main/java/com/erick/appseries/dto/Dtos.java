@@ -215,9 +215,9 @@ public final class Dtos {
             Map<String, Long> byStatus) {
     }
 
-    public record NotificationDto(Long id, Long tmdbId, MediaType mediaType, String message, boolean read, Instant createdAt) {}
+    public record NotificationDto(Long id, Long tmdbId, MediaType mediaType, String message, boolean read, Instant createdAt, LocalDate releaseDate) {}
     public record CalendarDto(Long tmdbId, MediaType mediaType, Category category, String name, String posterUrl, Integer seasonNumber, Integer episodeNumber, String episodeName, LocalDate date, String platformName) {}
-    public record HistoryDto(Long tmdbId, MediaType mediaType, Category category, String name, String posterUrl, Integer seasonNumber, Integer episodeNumber, Instant watchedAt) {}
+    public record HistoryDto(Long tmdbId, MediaType mediaType, Category category, String name, String posterUrl, Integer seasonNumber, Integer episodeNumber, Instant watchedAt, long episodeCount) {}
     public record CustomListDto(Long id, String name, List<LibraryEntryDto> items) {}
     public record CreateListRequest(@NotBlank(message = "Informe o nome da lista.") String name) {}
     public record AddListItemRequest(@NotNull Long tmdbId, @NotNull MediaType mediaType) {}

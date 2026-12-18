@@ -47,6 +47,9 @@ public class LibraryEntry {
     @Column(nullable = false, columnDefinition = "timestamptz")
     private Instant updatedAt;
 
+    @Column(name = "completed_at", columnDefinition = "timestamptz")
+    private Instant completedAt;
+
     protected LibraryEntry() {
     }
 
@@ -108,6 +111,14 @@ public class LibraryEntry {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public Instant getCompletedAt() {
+        return completedAt;
+    }
+
+    public void setCompletedAt(Instant completedAt) {
+        this.completedAt = completedAt;
     }
 
     public void touch() {

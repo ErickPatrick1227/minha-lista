@@ -31,14 +31,37 @@ public class ExtraService {
 
     public List<Dtos.NotificationDto> notifications(Long userId) {
         generate(userId);
-        return notifications.findByUserIdOrderByCreatedAtDesc(userId).stream().limit(50)
+        return activeNotifications(userId).stream().limit(50)
                 .map(n -> new Dtos.NotificationDto(n.getId(),
                         n.getTitle() == null ? null : n.getTitle().getTmdbId(),
                         n.getTitle() == null ? null : n.getTitle().getMediaType(),
-                        n.getMessage(), n.isRead(), n.getCreatedAt())).toList();
+                        n.getMessage(), n.isRead(), n.getCreatedAt(), releaseDateOf(n))).toList();
     }
 
-    public long unread(Long userId) { generate(userId); return notifications.countByUserIdAndReadFalse(userId); }
+    public long unread(Long userId) {
+        generate(userId);
+        return activeNotifications(userId).stream().filter(n -> !n.isRead()).count();
+    }
+
+    // Notificação de estreia expira 2 dias depois da data: "sai hoje" velho some.
+    private List<AppNotification> activeNotifications(Long userId) {
+        LocalDate limit = LocalDate.now(ZoneId.of("America/Sao_Paulo")).minusDays(2);
+        return notifications.findByUserIdOrderByCreatedAtDesc(userId).stream()
+                .filter(n -> {
+                    LocalDate date = releaseDateOf(n);
+                    return date == null || !date.isBefore(limit);
+                }).toList();
+    }
+
+    // A data de estreia vai na dedupeKey: tituloId:yyyy-MM-dd:episodio.
+    private LocalDate releaseDateOf(AppNotification n) {
+        String[] parts = n.getDedupeKey() == null ? new String[0] : n.getDedupeKey().split(":");
+        if (parts.length >= 2) {
+            try { return LocalDate.parse(parts[1]); } catch (RuntimeException ignored) { }
+        }
+        return n.getCreatedAt() == null ? null
+                : n.getCreatedAt().atZone(ZoneId.of("America/Sao_Paulo")).toLocalDate();
+    }
 
     public void markRead(Long userId, Long id) {
         notifications.findByIdAndUserId(id, userId).ifPresent(n -> { n.setRead(true); notifications.save(n); });
@@ -56,7 +79,8 @@ public class ExtraService {
             LocalDate date = t.isConfirmedInBrazil() ? t.getBrazilReleaseDate() : null;
             if (date == null || entry.getStatus() == LibraryStatus.DROPPED) continue;
             if (date.equals(today) || date.equals(today.plusDays(1))) {
-                String when = date.equals(today) ? "hoje" : "amanhã";
+                String when = (date.equals(today) ? "hoje" : "amanhã")
+                        + " (" + date.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM")) + ")";
                 String ep = t.getNextSeasonNumber() != null
                         ? " S" + t.getNextSeasonNumber() + "E" + t.getNextEpisodeNumber() : "";
                 String platform = t.getPlatformName() != null ? " na " + t.getPlatformName() : "";
@@ -87,11 +111,35 @@ public class ExtraService {
 
     @Transactional(readOnly = true)
     public List<Dtos.HistoryDto> history(Long userId) {
-        return watched.findByUserId(userId).stream()
-                .sorted(Comparator.comparing(WatchedEpisode::getWatchedAt).reversed()).limit(200)
-                .map(w -> new Dtos.HistoryDto(w.getTitle().getTmdbId(), w.getTitle().getMediaType(),
-                        w.getTitle().getCategory(), w.getTitle().getName(), w.getTitle().getPosterUrl(),
-                        w.getSeasonNumber(), w.getEpisodeNumber(), w.getWatchedAt())).toList();
+        // Episódios marcados em massa (mesmo título, mesmo minuto) viram uma
+        // linha só, pra concluir uma série não inundar o histórico.
+        Map<String, List<WatchedEpisode>> groups = new LinkedHashMap<>();
+        watched.findByUserId(userId).forEach(w -> groups
+                .computeIfAbsent(w.getTitle().getId() + ":" + w.getWatchedAt().getEpochSecond() / 60,
+                        k -> new ArrayList<>()).add(w));
+        List<Dtos.HistoryDto> result = new ArrayList<>();
+        groups.values().forEach(group -> {
+            WatchedEpisode latest = group.stream()
+                    .max(Comparator.comparing(WatchedEpisode::getWatchedAt)).orElseThrow();
+            Title t = latest.getTitle();
+            result.add(new Dtos.HistoryDto(t.getTmdbId(), t.getMediaType(), t.getCategory(),
+                    t.getName(), t.getPosterUrl(),
+                    group.size() == 1 ? latest.getSeasonNumber() : null,
+                    group.size() == 1 ? latest.getEpisodeNumber() : null,
+                    latest.getWatchedAt(), group.size()));
+        });
+        library.findByUserIdOrderByUpdatedAtDesc(userId).stream()
+                .filter(e -> e.getTitle().getMediaType() == MediaType.MOVIE
+                        && e.getStatus() == LibraryStatus.COMPLETED)
+                .forEach(e -> {
+                    Title t = e.getTitle();
+                    Instant when = e.getCompletedAt() != null ? e.getCompletedAt() : e.getUpdatedAt();
+                    result.add(new Dtos.HistoryDto(t.getTmdbId(), t.getMediaType(), t.getCategory(),
+                            t.getName(), t.getPosterUrl(), null, null, when, 0));
+                });
+        return result.stream()
+                .sorted(Comparator.comparing(Dtos.HistoryDto::watchedAt).reversed())
+                .limit(200).toList();
     }
 
     public List<Dtos.CustomListDto> lists(Long userId) {
@@ -142,9 +190,18 @@ public class ExtraService {
             YearMonth ym = YearMonth.from(w.getWatchedAt().atZone(ZoneId.of("America/Sao_Paulo")));
             byMonth.merge(ym.toString(), 1L, Long::sum);
         });
+        Map<String, Long> moviesByMonth = new TreeMap<>();
         Map<String, Long> byCategory = new HashMap<>();
-        library.findByUserIdOrderByUpdatedAtDesc(userId).forEach(e ->
-                byCategory.merge(e.getTitle().getCategory().name(), 1L, Long::sum));
-        return Map.of("episodesByMonth", byMonth, "titlesByCategory", byCategory);
+        library.findByUserIdOrderByUpdatedAtDesc(userId).forEach(e -> {
+            byCategory.merge(e.getTitle().getCategory().name(), 1L, Long::sum);
+            if (e.getTitle().getMediaType() == MediaType.MOVIE
+                    && e.getStatus() == LibraryStatus.COMPLETED) {
+                Instant when = e.getCompletedAt() != null ? e.getCompletedAt() : e.getUpdatedAt();
+                YearMonth ym = YearMonth.from(when.atZone(ZoneId.of("America/Sao_Paulo")));
+                moviesByMonth.merge(ym.toString(), 1L, Long::sum);
+            }
+        });
+        return Map.of("episodesByMonth", byMonth, "moviesByMonth", moviesByMonth,
+                "titlesByCategory", byCategory);
     }
 }
