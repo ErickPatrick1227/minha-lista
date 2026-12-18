@@ -119,12 +119,41 @@ public class CatalogService {
 
     public List<Dtos.TitleSummaryDto> recommendations(Long userId) {
         var entries = libraryEntryRepository.findByUserIdOrderByUpdatedAtDesc(userId);
-        java.util.Set<Long> owned = entries.stream().map(e -> e.getTitle().getTmdbId()).collect(java.util.stream.Collectors.toSet());
-        Category top = entries.stream().collect(java.util.stream.Collectors.groupingBy(
-                e -> e.getTitle().getCategory(), java.util.stream.Collectors.counting()))
-                .entrySet().stream().max(java.util.Map.Entry.comparingByValue())
-                .map(java.util.Map.Entry::getKey).orElse(null);
-        return suggestions(top).stream().filter(s -> !owned.contains(s.tmdbId())).toList();
+        java.util.Set<String> owned = entries.stream()
+                .map(e -> e.getTitle().getMediaType() + ":" + e.getTitle().getTmdbId())
+                .collect(Collectors.toSet());
+        // Parecidos dos títulos mais recentes da biblioteca; sem biblioteca
+        // (ou TMDB fora do ar), cai nas sugestões da categoria mais presente.
+        List<Dtos.TitleSummaryDto> results = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        entries.stream().limit(3).forEach(entry -> {
+            Title seed = entry.getTitle();
+            try {
+                TmdbModels.TitleDetail detail = seed.getMediaType() == MediaType.MOVIE
+                        ? tmdbClient.movieDetail(seed.getTmdbId())
+                        : tmdbClient.tvDetail(seed.getTmdbId());
+                if (detail.similar() != null) {
+                    List<Dtos.TitleSummaryDto> similar = new ArrayList<>();
+                    addSummaries(similar, detail.similar().safeResults(), null, seed.getMediaType());
+                    similar.forEach(item -> {
+                        String key = item.mediaType() + ":" + item.tmdbId();
+                        if (!owned.contains(key) && seen.add(key)) {
+                            results.add(item);
+                        }
+                    });
+                }
+            } catch (RuntimeException ignored) {
+            }
+        });
+        if (!results.isEmpty()) {
+            return results.stream().limit(MAX_SEARCH_RESULTS).toList();
+        }
+        Category top = entries.stream().collect(Collectors.groupingBy(
+                e -> e.getTitle().getCategory(), Collectors.counting()))
+                .entrySet().stream().max(Map.Entry.comparingByValue())
+                .map(Map.Entry::getKey).orElse(null);
+        return suggestions(top).stream()
+                .filter(item -> !owned.contains(item.mediaType() + ":" + item.tmdbId())).toList();
     }
 
     public Dtos.TitleDetailDto detail(Long userId, MediaType mediaType, Long tmdbId) {
@@ -277,8 +306,8 @@ public class CatalogService {
         Category category = categoryClassifier.classify(
                 mediaType, item.safeGenreIds(), item.originalLanguage(), item.safeOriginCountry());
         boolean matches = requestedCategory == null
-                    || category == requestedCategory
-                    || (requestedCategory == Category.FILME && mediaType == MediaType.MOVIE);
+                || category == requestedCategory
+                || (requestedCategory == Category.FILME && mediaType == MediaType.MOVIE);
         if (!matches) {
             return null;
         }

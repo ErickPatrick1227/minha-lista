@@ -12,6 +12,32 @@ export const getToken = () => (typeof window === "undefined" ? null : localStora
 export const setToken = (t: string) => localStorage.setItem(TOKEN_KEY, t);
 export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
 
+// Aviso de servidor acordando: se alguma chamada passar de 4s, quem estiver
+// mostrando carregamento pode trocar o texto (ver componente Loading).
+let slowCount = 0;
+const slowListeners = new Set<(slow: boolean) => void>();
+export const isApiSlow = () => slowCount > 0;
+export function subscribeSlowApi(listener: (slow: boolean) => void): () => void {
+  slowListeners.add(listener);
+  return () => { slowListeners.delete(listener); };
+}
+function trackSlow<T>(promise: Promise<T>): Promise<T> {
+  let counted = false;
+  const timer = setTimeout(() => {
+    counted = true;
+    slowCount++;
+    if (slowCount === 1) slowListeners.forEach((l) => l(true));
+  }, 4000);
+  const done = () => {
+    clearTimeout(timer);
+    if (counted) {
+      slowCount = Math.max(0, slowCount - 1);
+      if (slowCount === 0) slowListeners.forEach((l) => l(false));
+    }
+  };
+  return promise.then((v) => { done(); return v; }, (e) => { done(); throw e; });
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) { super(message); this.status = status; }
@@ -21,14 +47,14 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getToken();
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, {
+    res = await trackSlow(fetch(`${API_URL}${path}`, {
       ...options,
       headers: {
         "Content-Type": "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(options.headers || {}),
       },
-    });
+    }));
   } catch {
     throw new ApiError("Não foi possível conectar ao servidor. Confira se a API está rodando e tente de novo.", 0);
   }
@@ -103,7 +129,7 @@ export const api = {
     const token = getToken();
     let res: Response;
     try {
-      res = await fetch(`${API_URL}/export.csv`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      res = await trackSlow(fetch(`${API_URL}/export.csv`, { headers: token ? { Authorization: `Bearer ${token}` } : {} }));
     } catch { throw new ApiError("Não foi possível conectar ao servidor para exportar.", 0); }
     if (!res.ok) {
       let message = `Erro ${res.status} ao exportar.`;
@@ -131,7 +157,7 @@ export const api = {
   addToList: (id: number, tmdbId: number, mediaType: MediaType) => request<unknown>(`/lists/${id}/items`, body({ tmdbId, mediaType })),
   removeFromList: (id: number, tmdbId: number, mediaType: MediaType) =>
     request<unknown>(`/lists/${id}/items/${mediaType}/${tmdbId}`, { method: "DELETE" }),
-  extraStats: () => request<{ episodesByMonth: Record<string, number>; titlesByCategory: Record<string, number> }>("/stats/extra"),
+  extraStats: () => request<{ episodesByMonth: Record<string, number>; moviesByMonth?: Record<string, number>; titlesByCategory: Record<string, number> }>("/stats/extra"),
   importTitles: (names: string[]) => request<{ imported: number; notFound: string[] }>("/import", body({ names })),
   deleteAccountData: () =>
     request<void>("/account/data", { method: "DELETE", body: JSON.stringify({ confirmation: "APAGAR" }) }),
