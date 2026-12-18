@@ -46,6 +46,15 @@ public class CatalogService {
     private final LibraryEntryRepository libraryEntryRepository;
     private final WatchedEpisodeRepository watchedEpisodeRepository;
     private final LibraryEntryMapper libraryEntryMapper;
+    private final java.util.concurrent.ConcurrentHashMap<String, CachedExtra> extraCache =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private record CachedExtra(TmdbModels.TitleDetail detail, long expiresAt) {}
+
+    private final java.util.concurrent.ConcurrentHashMap<String, CachedSuggestions> suggestionsCache =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private record CachedSuggestions(List<Dtos.TitleSummaryDto> items, long expiresAt) {}
 
     public CatalogService(TmdbClient tmdbClient,
                           TitleCacheService titleCacheService,
@@ -98,6 +107,11 @@ public class CatalogService {
 
     @Transactional(readOnly = true)
     public List<Dtos.TitleSummaryDto> suggestions(Category category) {
+        String cacheKey = String.valueOf(category);
+        CachedSuggestions cached = suggestionsCache.get(cacheKey);
+        if (cached != null && cached.expiresAt() > System.currentTimeMillis()) {
+            return cached.items();
+        }
         List<Dtos.TitleSummaryDto> results = new ArrayList<>();
         if (category == null) {
             addSummaries(results, tmdbClient.trending("all").safeResults(), null, null);
@@ -114,7 +128,10 @@ public class CatalogService {
             addSummaries(results, tmdbClient.discoverTv(Map.of(
                     "with_origin_country", "KR", "sort_by", "popularity.desc")).safeResults(), category, MediaType.TV);
         }
-        return results.stream().limit(MAX_SEARCH_RESULTS).toList();
+        List<Dtos.TitleSummaryDto> items = results.stream().limit(MAX_SEARCH_RESULTS).toList();
+        suggestionsCache.put(cacheKey,
+                new CachedSuggestions(items, System.currentTimeMillis() + 30 * 60_000L));
+        return items;
     }
 
     public List<Dtos.TitleSummaryDto> recommendations(Long userId) {
@@ -183,8 +200,7 @@ public class CatalogService {
         List<Dtos.TitleSummaryDto> similar = List.of();
         Dtos.CollectionDto collection = null;
         try {
-            TmdbModels.TitleDetail extra = mediaType == MediaType.MOVIE
-                    ? tmdbClient.movieDetail(tmdbId) : tmdbClient.tvDetail(tmdbId);
+            TmdbModels.TitleDetail extra = extraDetail(mediaType, tmdbId);
             if (extra.credits() != null) {
                 cast = extra.credits().safeCast().stream().limit(12)
                         .map(c -> new Dtos.CastDto(c.name(), c.character(), ImageUrls.poster(c.profilePath())))
@@ -221,6 +237,18 @@ public class CatalogService {
                 title.getStatus(), title.getNumberOfSeasons(), title.getNumberOfEpisodes(),
                 title.getRuntimeMinutes(), seasons, nextEpisode,
                 titleCacheService.providersDto(title), cast, trailerUrl, similar, collection, library);
+    }
+
+    private TmdbModels.TitleDetail extraDetail(MediaType mediaType, Long tmdbId) {
+        String key = mediaType + ":" + tmdbId;
+        CachedExtra cached = extraCache.get(key);
+        if (cached != null && cached.expiresAt() > System.currentTimeMillis()) {
+            return cached.detail();
+        }
+        TmdbModels.TitleDetail detail = mediaType == MediaType.MOVIE
+                ? tmdbClient.movieDetail(tmdbId) : tmdbClient.tvDetail(tmdbId);
+        extraCache.put(key, new CachedExtra(detail, System.currentTimeMillis() + 30 * 60_000L));
+        return detail;
     }
 
     private Dtos.CollectionDto collectionOf(TmdbModels.CollectionRef ref, Long currentTmdbId) {
