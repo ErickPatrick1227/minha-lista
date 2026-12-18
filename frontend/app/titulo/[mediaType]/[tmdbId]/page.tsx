@@ -3,7 +3,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import type { LibraryStatus, MediaType, Provider, SeasonDetail, TitleDetail } from "@/lib/types";
-import { CATEGORY_LABELS, STATUS_OPTIONS } from "@/lib/types";
+import { categoryLabel, STATUS_OPTIONS } from "@/lib/types";
 import { ErrorState, Loading, Poster } from "@/components/ui";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -101,7 +101,7 @@ export default function TitlePage() {
       <div className="detail-head">
         <Poster src={title.posterUrl} name={title.name} />
         <div>
-          <span className="badge">{CATEGORY_LABELS[title.category] || title.category}</span>
+          <span className="badge">{categoryLabel(title.category, title.mediaType)}</span>
           <h1 style={{ margin: "8px 0 4px" }}>{title.name}</h1>
           <div className="meta" style={{ marginTop: 0 }}>
             {title.year && <span>{title.year}</span>}
@@ -145,11 +145,11 @@ export default function TitlePage() {
                   const next = e.target.value as LibraryStatus;
                   if (next === "COMPLETED" && library.status !== "COMPLETED"
                       && !window.confirm(`Marcar “${title.name}” como concluído? Todas as temporadas e episódios serão marcados como assistidos.`)) return;
-                  if (library.status === "COMPLETED" && next === "WATCHING"
-                      && !window.confirm(`Voltar “${title.name}” para assistindo? Todos os episódios serão desmarcados e você volta para o primeiro episódio.`)) return;
+                  if (library.status === "COMPLETED" && next !== "COMPLETED"
+                      && !window.confirm(`Sair de concluído em “${title.name}”? Todos os episódios serão desmarcados e você volta para o primeiro episódio.`)) return;
                   run(async () => {
                     const updated = await api.updateLibrary(library.id, { status: next });
-                    setTitle((t) => (t ? { ...t, library: updated } : t));
+                    setSeasonsData({});
                     await load();
                     if (updated.status === "COMPLETED") setCelebrate(true);
                   }, "Status atualizado.");
@@ -158,11 +158,11 @@ export default function TitlePage() {
               </select>
               <button className="btn btn-danger btn-sm" disabled={busy}
                 onClick={() => {
-                  if (!window.confirm(`Remover “${title.name}” da sua biblioteca? Episódios marcados e nota serão perdidos.`)) return;
+                  if (!window.confirm(`Remover “${title.name}” da sua biblioteca? Episódios marcados serão perdidos.`)) return;
                   run(async () => {
                     await api.removeFromLibrary(library.id);
-                    setTitle((t) => (t ? { ...t, library: null } : t));
                     setSeasonsData({});
+                    await load();
                   }, "Removido da sua biblioteca.");
                 }}>Remover da biblioteca</button>
             </>
@@ -174,10 +174,16 @@ export default function TitlePage() {
                 {STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
               <button className="btn btn-primary" disabled={busy}
-                onClick={() => run(async () => {
-                  const entry = await api.addToLibrary(tmdbId, mediaType, addStatus);
-                  setTitle((t) => (t ? { ...t, library: entry } : t));
-                }, "Adicionado à sua biblioteca!")}>+ Adicionar à biblioteca</button>
+                onClick={() => {
+                  if (addStatus === "COMPLETED"
+                      && !window.confirm(`Adicionar “${title.name}” como concluído? Todas as temporadas e episódios serão marcados como assistidos.`)) return;
+                  run(async () => {
+                    await api.addToLibrary(tmdbId, mediaType, addStatus);
+                    setSeasonsData({});
+                    await load();
+                    if (addStatus === "COMPLETED") setCelebrate(true);
+                  }, "Adicionado à sua biblioteca!");
+                }}>+ Adicionar à biblioteca</button>
             </>
           )}
         </div>
@@ -235,7 +241,7 @@ export default function TitlePage() {
           {title.seasons.map((season) => {
             const data = seasonsData[season.seasonNumber];
             const open = openSeason === season.seasonNumber;
-            const allWatched = !!data?.episodes.length && data.episodes.every((e) => e.watched);
+            const allWatched = (season.episodeCount > 0 && season.watchedCount >= season.episodeCount) || (!!data?.episodes.length && data.episodes.every((e) => e.watched));
             return (
               <div className="season" key={season.seasonNumber}>
                 <div style={{ display: "flex", alignItems: "center" }}>
@@ -247,7 +253,7 @@ export default function TitlePage() {
                         {season.episodeCount > 0 && season.watchedCount >= season.episodeCount ? "✓" : ""}
                       </span>
                       <span>{season.name || `Temporada ${season.seasonNumber}`}
-                        <span className="muted small" style={{ fontWeight: 400 }}> · {season.watchedCount}/{season.episodeCount} episódios</span></span>
+                        <span className="muted small" style={{ fontWeight: 400 }}> · {Math.min(season.watchedCount, season.episodeCount)}/{season.episodeCount} episódios</span></span>
                     </span>
                     <span aria-hidden="true">{open ? "▾" : "▸"}</span>
                   </button>
