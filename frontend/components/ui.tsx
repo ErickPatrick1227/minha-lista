@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { CatalogItem, Category, LibraryEntry, Stats } from "@/lib/types";
-import { CATEGORY_LABELS, titleHref } from "@/lib/types";
+import { CATEGORY_LABELS, categoryLabel, titleHref } from "@/lib/types";
 
 export function Poster({ src, name, className = "poster" }: { src: string | null; name: string; className?: string }) {
   const [failed, setFailed] = useState(false);
@@ -50,7 +50,7 @@ export function TitleGrid({ items }: { items: CatalogItem[] }) {
         <Link key={`${item.mediaType}-${item.tmdbId}`} href={titleHref(item.mediaType, item.tmdbId)} className="card">
           <Poster src={item.posterUrl} name={item.name} />
           <div className="card-body">
-            <span className="badge">{CATEGORY_LABELS[item.category] || item.category}</span>
+            <span className="badge">{categoryLabel(item.category, item.mediaType)}</span>
             <div className="card-title" style={{ marginTop: 6 }}>{item.name}</div>
             <div className="meta">
               {item.year && <span>{item.year}</span>}
@@ -98,7 +98,7 @@ function WatchedRow({ entry }: { entry: LibraryEntry }) {
     <Link href={titleHref(entry.mediaType, entry.tmdbId)} className="watched-card">
       <Poster src={entry.posterUrl} name={entry.name} />
       <div className="watched-info">
-        <span className="badge">{CATEGORY_LABELS[entry.category] || entry.category}</span>
+        <span className="badge">{categoryLabel(entry.category, entry.mediaType)}</span>
         <div className="card-title" style={{ marginTop: 6 }}>{entry.name}</div>
         <div className="meta">
           {entry.year && <span>{entry.year}</span>}
