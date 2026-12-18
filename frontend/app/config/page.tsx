@@ -15,6 +15,7 @@ export default function ConfigPage() {
   const [deleteStep, setDeleteStep] = useState<0 | 1 | 2>(0);
   const [confirmation, setConfirmation] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [statsKey, setStatsKey] = useState(0);
 
   const load = useCallback(async () => {
     setError("");
@@ -38,7 +39,8 @@ export default function ConfigPage() {
     try {
       await api.deleteAccountData();
       closeDelete();
-      setNotice("Todos os seus dados foram apagados: biblioteca, episódios marcados, notas e estatísticas.");
+      setStatsKey((k) => k + 1);
+      setNotice("Todos os seus dados foram apagados: biblioteca, episódios marcados, listas, notificações e estatísticas.");
     } catch (err) { setError(errorMessage(err)); closeDelete(); }
     finally { setDeleting(false); }
   }
@@ -53,8 +55,8 @@ export default function ConfigPage() {
       {notice && <div className="alert alert-ok" role="status">{notice}</div>}
 
       <h2>Suas estatísticas</h2>
-      <UserStats />
-      <WatchedSplit />
+      <UserStats key={`stats-${statsKey}`} />
+      <WatchedSplit key={`watched-${statsKey}`} />
 
       <section className="panel">
         <h2 style={{ marginTop: 0 }}>Sua conta</h2>
@@ -70,7 +72,7 @@ export default function ConfigPage() {
 
       <section className="panel panel-danger">
         <h2 style={{ marginTop: 0 }}>Apagar todos os meus dados</h2>
-        <p className="muted">Remove sua biblioteca inteira, episódios marcados, notas e estatísticas. Não tem como desfazer — considere exportar o CSV antes.</p>
+        <p className="muted">Remove sua biblioteca inteira, episódios marcados, listas personalizadas, notificações e estatísticas. Não tem como desfazer — considere exportar o CSV antes.</p>
         <button className="btn btn-danger" onClick={() => setDeleteStep(1)}>Apagar todos os meus dados</button>
       </section>
 
@@ -82,7 +84,7 @@ export default function ConfigPage() {
             <ul>
               <li>toda a sua biblioteca (séries, filmes, animes e doramas);</li>
               <li>todos os episódios marcados como assistidos;</li>
-              <li>suas notas (estrelas) em cada título;</li>
+              <li>suas listas personalizadas e notificações;</li>
               <li>suas estatísticas de tempo e progresso.</li>
             </ul>
             <p className="muted small">Sua conta continua existindo, mas vazia, como se você tivesse acabado de se cadastrar.</p>
