@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import type { CalendarItem } from "@/lib/types";
-import { CATEGORY_LABELS, titleHref } from "@/lib/types";
+import { CATEGORY_LABELS, categoryLabel, titleHref } from "@/lib/types";
 import { EmptyState, ErrorState, Loading, Poster } from "@/components/ui";
 export default function Page() {
   const [items, setItems] = useState<CalendarItem[] | null>(null);
@@ -21,7 +21,7 @@ export default function Page() {
       <div className="continue-list">{list.map((i, k) => (
         <article className="continue-card" key={k}>
           <Link href={titleHref(i.mediaType, i.tmdbId)}><Poster src={i.posterUrl} name={i.name} /></Link>
-          <div className="continue-main"><span className="badge">{CATEGORY_LABELS[i.category]}</span>
+          <div className="continue-main"><span className="badge">{categoryLabel(i.category, i.mediaType)}</span>
             <div className="card-title"><Link href={titleHref(i.mediaType, i.tmdbId)}>{i.name}</Link></div>
             <p className="muted small">{i.seasonNumber != null ? `S${i.seasonNumber}E${i.episodeNumber} · ` : ""}{i.episodeName || ""}{i.platformName ? ` · ${i.platformName}` : ""}</p>
           </div></article>))}</div></section>))}</>);
