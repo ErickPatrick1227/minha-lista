@@ -23,7 +23,7 @@ export default function Page() {
         <article className="continue-card" key={i.id}>
           <Link href={titleHref(i.mediaType, i.tmdbId)}><Poster src={i.posterUrl} name={i.name} /></Link>
           <div className="continue-main"><div className="card-title"><Link href={titleHref(i.mediaType, i.tmdbId)}>{i.name}</Link></div>
-          <p className="muted small">{i.watchedEpisodes}/{i.totalEpisodes} episódios</p>
+          <p className="muted small">{i.mediaType === "MOVIE" ? (i.status === "COMPLETED" ? "Concluído" : "Filme") : `${Math.min(i.watchedEpisodes, i.totalEpisodes)}/${i.totalEpisodes} episódios`}</p>
           <button className="btn btn-sm" onClick={async () => { await api.removeFromList(list.id, i.tmdbId, i.mediaType); load(); }}>Tirar da lista</button></div>
         </article>))}</div></section>))}</>);
 }
