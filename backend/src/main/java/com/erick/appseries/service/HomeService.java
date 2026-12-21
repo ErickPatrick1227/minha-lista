@@ -273,6 +273,22 @@ public class HomeService {
                         null, false, null, null);
             }
         }
+        // Série em andamento sem data do próximo episódio: aparece como
+        // "Em breve" sem contagem, em vez de sumir da tela.
+        String status = title.getStatus() == null ? "" : title.getStatus();
+        if (entry.getStatus() != LibraryStatus.COMPLETED
+                && (status.contains("Returning") || status.contains("In Production")
+                        || status.contains("Planned") || status.contains("Pilot"))) {
+            Integer lastSeason = seasons.stream()
+                    .map(Season::getSeasonNumber)
+                    .filter(n -> n != null && n > 0)
+                    .max(Integer::compareTo).orElse(null);
+            return new Dtos.UpcomingDto(
+                    entry.getId(), title.getTmdbId(), title.getMediaType(), title.getCategory(),
+                    title.getName(), title.getPosterUrl(),
+                    lastSeason, null, null,
+                    null, false, null, null);
+        }
         return null;
     }
 

@@ -15,8 +15,8 @@ function countdownLabel(iso: string): string | null {
   const days = Math.round((date.getTime() - today.getTime()) / 86400000);
   if (days < 0) return null;
   if (days === 0) return "hoje";
-  if (days === 1) return "amanhã";
-  return `faltam ${days} dias`;
+  if (days === 1) return "amanhã · 1d";
+  return `${days}d`;
 }
 function formatDate(iso: string) {
   const date = new Date(`${iso.slice(0, 10)}T00:00:00`);
