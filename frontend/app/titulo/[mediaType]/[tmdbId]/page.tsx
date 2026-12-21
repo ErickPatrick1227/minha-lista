@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import type { LibraryStatus, MediaType, Provider, SeasonDetail, TitleDetail } from "@/lib/types";
 import { categoryLabel, STATUS_OPTIONS } from "@/lib/types";
-import { ErrorState, Loading, Poster, TitleGrid } from "@/components/ui";
+import { BackButton, ErrorState, Loading, Poster, TitleGrid } from "@/components/ui";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const isFutureEpisode = (airDate: string | null) => {
@@ -114,6 +114,7 @@ export default function TitlePage() {
 
   return (
     <>
+      <BackButton />
       {title.backdropUrl
         ? /* eslint-disable-next-line @next/next/no-img-element */ <img className="backdrop" src={title.backdropUrl} alt="" />
         : <div className="backdrop" aria-hidden="true" />}

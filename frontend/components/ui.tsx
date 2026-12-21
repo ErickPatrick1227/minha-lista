@@ -1,9 +1,17 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, isApiSlow, subscribeSlowApi } from "@/lib/api";
 import type { CatalogItem, Category, LibraryEntry, Stats } from "@/lib/types";
 import { CATEGORY_LABELS, categoryLabel, titleHref } from "@/lib/types";
+
+export function BackButton() {
+  const router = useRouter();
+  return <button type="button" className="back-btn" aria-label="Voltar" onClick={() => {
+    if (window.history.length > 1) router.back(); else router.push("/");
+  }}>←</button>;
+}
 
 export function Poster({ src, name, className = "poster" }: { src: string | null; name: string; className?: string }) {
   const [failed, setFailed] = useState(false);
