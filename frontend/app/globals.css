@@ -161,3 +161,18 @@ h2{font-size:1.2rem;margin:1.4em 0 .6em}
 .month-count{font-weight:700;font-size:.85rem}
 .month-label{color:var(--muted);font-size:.75rem;text-transform:capitalize}
 .episode-future{opacity:.65}
+
+@media(max-width:560px){
+  .shell{padding:16px 14px calc(var(--nav-h) + 28px)}
+  .btn,.chip{min-height:44px}
+  .input,select.input{font-size:16px;min-height:48px}
+  .episode{gap:10px;padding:12px}
+  .episode input[type=checkbox]{width:26px;height:26px}
+  .episode>div{min-width:0}
+  .actions{gap:8px}
+  .actions .btn{flex:1 1 auto}
+  .grid{grid-template-columns:repeat(2,1fr);gap:12px}
+  .grid-sm{grid-template-columns:repeat(3,1fr);gap:10px}
+  h1{font-size:1.7rem}
+  .bottom-nav a{min-height:56px}
+}
