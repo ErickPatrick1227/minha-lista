@@ -13,6 +13,19 @@ const isFutureEpisode = (airDate: string | null) => {
   const todayKey = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
   return airDate.slice(0, 10) > todayKey;
 };
+const daysUntil = (airDate: string | null) => {
+  if (!airDate) return null;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const target = new Date(`${airDate.slice(0, 10)}T00:00:00`);
+  return Math.round((target.getTime() - today.getTime()) / 86400000);
+};
+const countdownLabel = (airDate: string | null) => {
+  const d = daysUntil(airDate);
+  if (d === null || d < 0) return null;
+  if (d === 0) return "estreia hoje";
+  if (d === 1) return "estreia amanhã · 1d";
+  return `em ${d}d`;
+};
 const STATUSES = STATUS_OPTIONS;
 
 function ProviderGroup({ title, providers }: { title: string; providers: Provider[] }) {
@@ -294,7 +307,8 @@ export default function TitlePage() {
                       <div className="muted small">
                         {ep.airDate && new Date(`${ep.airDate.slice(0, 10)}T00:00:00`).toLocaleDateString("pt-BR")}
                         {ep.runtimeMinutes ? ` · ${ep.runtimeMinutes} min` : ""}
-                        {future && <> · <span className="badge badge-soon">Ainda não estreou</span></>}
+                        {future && <> · <span className="badge badge-soon">{countdownLabel(ep.airDate) || "Ainda não estreou"}</span></>}
+                        {!ep.airDate && !ep.watched && <> · <span className="badge badge-soon">Em breve</span></>}
                       </div>
                       {ep.overview && <p className="muted small" style={{ lineHeight: 1.55, margin: "6px 0 0" }}>{ep.overview}</p>}
                     </div>
