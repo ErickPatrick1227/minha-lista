@@ -263,6 +263,19 @@ public class LibraryService {
         if (cached.isPresent() && cached.get().getAirDate() != null) {
             return cached.get().getAirDate().isAfter(today);
         }
+        // Sem data, mas depois do último episódio datado já lançado de uma
+        // série em andamento: ainda não estreou (ex.: pausa entre partes).
+        if (cached.isPresent() && title.getStatus() != null
+                && !title.getStatus().equals("Ended") && !title.getStatus().equals("Canceled")) {
+            int lastAired = episodeRepository
+                    .findByTitleIdAndSeasonNumberOrderByEpisodeNumberAsc(title.getId(), seasonNumber).stream()
+                    .filter(ep -> ep.getAirDate() != null && !ep.getAirDate().isAfter(today))
+                    .mapToInt(ep -> ep.getEpisodeNumber() == null ? 0 : ep.getEpisodeNumber())
+                    .max().orElse(0);
+            if (lastAired > 0 && episodeNumber > lastAired) {
+                return true;
+            }
+        }
         if (title.getNextSeasonNumber() != null && title.getNextEpisodeNumber() != null
                 && title.getNextAirDate() != null && title.getNextAirDate().isAfter(today)) {
             return seasonNumber > title.getNextSeasonNumber()

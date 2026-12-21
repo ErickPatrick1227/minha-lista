@@ -238,7 +238,12 @@ export default function TitlePage() {
           {title.seasons.map((season) => {
             const data = seasonsData[season.seasonNumber];
             const open = openSeason === season.seasonNumber;
-            const airedEpisodes = data?.episodes.filter((e) => !isFutureEpisode(e.airDate));
+            const lastDatedAired = data?.episodes.filter((e) => e.airDate && !isFutureEpisode(e.airDate))
+              .reduce((m, e) => Math.max(m, e.episodeNumber), 0) ?? 0;
+            const isUnreleased = (e: { airDate: string | null; episodeNumber: number }) =>
+              isFutureEpisode(e.airDate) || (!e.airDate && lastDatedAired > 0 && e.episodeNumber > lastDatedAired
+                && title.status !== "Ended" && title.status !== "Canceled");
+            const airedEpisodes = data?.episodes.filter((e) => !isUnreleased(e));
             const allWatched = (season.episodeCount > 0 && season.watchedCount >= season.episodeCount)
               || (!!airedEpisodes?.length && airedEpisodes.every((e) => e.watched));
             return (
@@ -271,7 +276,7 @@ export default function TitlePage() {
                 </div>
                 {open && loadingSeason === season.seasonNumber && <Loading text="Carregando episódios…" />}
                 {open && data && data.episodes.map((ep) => {
-                  const future = isFutureEpisode(ep.airDate) && !ep.watched;
+                  const future = isUnreleased(ep) && !ep.watched;
                   return (
                   <div className={`episode ${ep.watched ? "episode-watched" : ""} ${future ? "episode-future" : ""}`} key={ep.episodeNumber}>
                     <input type="checkbox" checked={ep.watched} disabled={busy || future}
