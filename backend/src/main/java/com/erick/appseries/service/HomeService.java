@@ -86,6 +86,15 @@ public class HomeService {
             if (nextSeason == null) {
                 continue;
             }
+            // Próximo episódio ainda não estreou: não oferece para marcar.
+            if (title.getNextSeasonNumber() != null && title.getNextEpisodeNumber() != null
+                    && title.getNextAirDate() != null
+                    && title.getNextAirDate().isAfter(LocalDate.now(BRAZIL_ZONE))
+                    && (nextSeason > title.getNextSeasonNumber()
+                            || (nextSeason.equals(title.getNextSeasonNumber())
+                                    && nextEpisode >= title.getNextEpisodeNumber()))) {
+                continue;
+            }
             int progress = totalEpisodes == 0
                     ? 0
                     : (int) Math.min(100, Math.round(watchedEpisodes * 100.0 / totalEpisodes));

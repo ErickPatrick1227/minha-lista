@@ -10,4 +10,7 @@ public interface EpisodeRepository extends JpaRepository<Episode, Long> {
     List<Episode> findByTitleIdAndSeasonNumberOrderByEpisodeNumberAsc(Long titleId, Integer seasonNumber);
 
     List<Episode> findByTitleIdIn(Collection<Long> titleIds);
+
+    java.util.Optional<Episode> findByTitleIdAndSeasonNumberAndEpisodeNumber(
+            Long titleId, Integer seasonNumber, Integer episodeNumber);
 }

@@ -10,10 +10,14 @@ import com.erick.appseries.dto.Dtos;
 import com.erick.appseries.exception.ApiException;
 import com.erick.appseries.repository.AppNotificationRepository;
 import com.erick.appseries.repository.CustomListRepository;
+import com.erick.appseries.repository.EpisodeRepository;
 import com.erick.appseries.repository.LibraryEntryRepository;
 import com.erick.appseries.repository.SeasonRepository;
 import com.erick.appseries.repository.UserRepository;
 import com.erick.appseries.repository.WatchedEpisodeRepository;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -33,6 +37,7 @@ public class LibraryService {
     private final LibraryEntryMapper libraryEntryMapper;
     private final CustomListRepository customListRepository;
     private final AppNotificationRepository appNotificationRepository;
+    private final EpisodeRepository episodeRepository;
 
     public LibraryService(LibraryEntryRepository libraryEntryRepository,
                           WatchedEpisodeRepository watchedEpisodeRepository,
@@ -41,7 +46,8 @@ public class LibraryService {
                           CatalogService catalogService,
                           LibraryEntryMapper libraryEntryMapper,
                           CustomListRepository customListRepository,
-                          AppNotificationRepository appNotificationRepository) {
+                          AppNotificationRepository appNotificationRepository,
+                          EpisodeRepository episodeRepository) {
         this.libraryEntryRepository = libraryEntryRepository;
         this.watchedEpisodeRepository = watchedEpisodeRepository;
         this.seasonRepository = seasonRepository;
@@ -50,6 +56,7 @@ public class LibraryService {
         this.libraryEntryMapper = libraryEntryMapper;
         this.customListRepository = customListRepository;
         this.appNotificationRepository = appNotificationRepository;
+        this.episodeRepository = episodeRepository;
     }
 
     @Transactional(readOnly = true)
@@ -72,6 +79,7 @@ public class LibraryService {
         LibraryStatus status = request.status() == null ? LibraryStatus.WANT_TO_WATCH : request.status();
         LibraryEntry entry = libraryEntryRepository.save(new LibraryEntry(user, title, status));
         if (status == LibraryStatus.COMPLETED) {
+            entry.setCompletedAt(Instant.now());
             markAllEpisodesWatched(userId, entry);
         }
         return libraryEntryMapper.toDto(entry, libraryEntryMapper.watchedCountsByTitle(userId));
@@ -86,9 +94,12 @@ public class LibraryService {
             LibraryStatus previous = entry.getStatus();
             entry.setStatus(request.status());
             if (request.status() == LibraryStatus.COMPLETED) {
+                if (previous != LibraryStatus.COMPLETED || entry.getCompletedAt() == null) {
+                    entry.setCompletedAt(Instant.now());
+                }
                 markAllEpisodesWatched(userId, entry);
-            } else if (previous == LibraryStatus.COMPLETED
-                    && request.status() != LibraryStatus.COMPLETED) {
+            } else if (previous == LibraryStatus.COMPLETED) {
+                entry.setCompletedAt(null);
                 watchedEpisodeRepository.deleteByUserIdAndTitleId(userId, entry.getTitle().getId());
             }
         }
@@ -119,6 +130,9 @@ public class LibraryService {
             }
             int count = season.getEpisodeCount() == null ? 0 : season.getEpisodeCount();
             for (int e = 1; e <= count; e++) {
+                if (isFutureEpisode(title, season.getSeasonNumber(), e)) {
+                    continue;
+                }
                 if (!already.contains(season.getSeasonNumber() + ":" + e)) {
                     watchedEpisodeRepository.save(new WatchedEpisode(user, title, season.getSeasonNumber(), e));
                 }
@@ -135,6 +149,9 @@ public class LibraryService {
     public void markEpisodeWatched(Long userId, Long entryId, int seasonNumber, int episodeNumber) {
         validateEpisodeNumbers(seasonNumber, episodeNumber);
         LibraryEntry entry = findEntry(userId, entryId);
+        if (isFutureEpisode(entry.getTitle(), seasonNumber, episodeNumber)) {
+            throw ApiException.badRequest("Esse episódio ainda não estreou, então não dá para marcar como assistido.");
+        }
         Long titleId = entry.getTitle().getId();
         boolean alreadyWatched = watchedEpisodeRepository
                 .existsByUserIdAndTitleIdAndSeasonNumberAndEpisodeNumber(
@@ -154,6 +171,9 @@ public class LibraryService {
         LibraryEntry entry = findEntry(userId, entryId);
         Title title = entry.getTitle();
         catalogService.resolveTitle(title.getTmdbId(), title.getMediaType());
+        if (isFutureEpisode(title, seasonNumber, episodeNumber)) {
+            throw ApiException.badRequest("Esse episódio ainda não estreou, então não dá para marcar como assistido.");
+        }
         java.util.Set<String> already = watchedEpisodeRepository.findByUserIdAndTitleId(userId, title.getId()).stream()
                 .map(ep -> ep.getSeasonNumber() + ":" + ep.getEpisodeNumber())
                 .collect(Collectors.toSet());
@@ -164,7 +184,7 @@ public class LibraryService {
                     .orElse(0);
             int limit = s == seasonNumber ? Math.min(episodeNumber, Math.max(count, episodeNumber)) : count;
             for (int e = 1; e <= limit; e++) {
-                if (!already.contains(s + ":" + e)) {
+                if (!already.contains(s + ":" + e) && !isFutureEpisode(title, s, e)) {
                     watchedEpisodeRepository.save(new WatchedEpisode(user, title, s, e));
                 }
             }
@@ -202,11 +222,19 @@ public class LibraryService {
                 .map(WatchedEpisode::getEpisodeNumber)
                 .collect(Collectors.toSet());
         User user = userRepository.getReferenceById(userId);
+        int markable = 0;
         for (int episodeNumber = 1; episodeNumber <= episodeCount; episodeNumber++) {
+            if (isFutureEpisode(title, seasonNumber, episodeNumber)) {
+                continue;
+            }
+            markable++;
             if (!alreadyWatched.contains(episodeNumber)) {
                 watchedEpisodeRepository.save(
                         new WatchedEpisode(user, title, seasonNumber, episodeNumber));
             }
+        }
+        if (episodeCount > 0 && markable == 0) {
+            throw ApiException.badRequest("Essa temporada ainda não estreou, então não dá para marcar como assistida.");
         }
         syncStatus(userId, entry);
         entry.touch();
@@ -226,6 +254,24 @@ public class LibraryService {
     }
 
 
+    // Futuro só quando dá para provar: data do episódio em cache ou próximo
+    // episódio conhecido do título. Sem data conhecida, não bloqueia.
+    private boolean isFutureEpisode(Title title, int seasonNumber, int episodeNumber) {
+        LocalDate today = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
+        var cached = episodeRepository.findByTitleIdAndSeasonNumberAndEpisodeNumber(
+                title.getId(), seasonNumber, episodeNumber);
+        if (cached.isPresent() && cached.get().getAirDate() != null) {
+            return cached.get().getAirDate().isAfter(today);
+        }
+        if (title.getNextSeasonNumber() != null && title.getNextEpisodeNumber() != null
+                && title.getNextAirDate() != null && title.getNextAirDate().isAfter(today)) {
+            return seasonNumber > title.getNextSeasonNumber()
+                    || (seasonNumber == title.getNextSeasonNumber()
+                            && episodeNumber >= title.getNextEpisodeNumber());
+        }
+        return false;
+    }
+
     private void syncStatus(Long userId, LibraryEntry entry) {
         long total = seasonRepository.findByTitleIdInOrderBySeasonNumberAsc(List.of(entry.getTitle().getId())).stream()
                 .filter(s -> s.getSeasonNumber() != null && s.getSeasonNumber() > 0)
@@ -233,11 +279,16 @@ public class LibraryService {
         long watched = watchedEpisodeRepository.findByUserIdAndTitleId(userId, entry.getTitle().getId()).stream()
                 .filter(ep -> ep.getSeasonNumber() != null && ep.getSeasonNumber() > 0).count();
         if (total > 0 && watched >= total) {
+            if (entry.getStatus() != LibraryStatus.COMPLETED || entry.getCompletedAt() == null) {
+                entry.setCompletedAt(Instant.now());
+            }
             entry.setStatus(LibraryStatus.COMPLETED);
         } else if (watched > 0) {
             entry.setStatus(LibraryStatus.WATCHING);
+            entry.setCompletedAt(null);
         } else if (entry.getStatus() == LibraryStatus.COMPLETED) {
             entry.setStatus(LibraryStatus.WATCHING);
+            entry.setCompletedAt(null);
         }
     }
 
