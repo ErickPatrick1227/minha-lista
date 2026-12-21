@@ -218,34 +218,6 @@ export default function TitlePage() {
         </div>
       </section>
 
-      <section aria-label="Onde assistir no Brasil">
-        <h2>Onde assistir no Brasil</h2>
-        {hasProviders ? (
-          <>
-            <ProviderGroup title="Assinatura" providers={providers!.flatrate} />
-            <ProviderGroup title="Grátis" providers={[...(providers!.free || []), ...(providers!.ads || [])]} />
-            <ProviderGroup title="Aluguel" providers={providers!.rent} />
-            <ProviderGroup title="Compra" providers={providers!.buy} />
-            {providers!.link && <p className="small"><a href={providers!.link} target="_blank" rel="noreferrer" style={{ color: "var(--accent2)", fontWeight: 600 }}>Ver disponibilidade completa ↗</a></p>}
-          </>
-        ) : (
-          <p className="muted">Sem plataforma oficial confirmada no Brasil no momento.</p>
-        )}
-        <p className="muted small">Dados de disponibilidade: JustWatch.</p>
-      </section>
-
-      {title.trailerUrl && <p><a className="btn btn-primary" href={title.trailerUrl} target="_blank" rel="noreferrer">▶ Ver trailer</a></p>}
-      {!!title.cast?.length && (<section><h2>Elenco</h2><div className="actions">
-        {title.cast.map((c, i) => <span key={i} className="badge">{c.name}{c.character ? ` · ${c.character}` : ""}</span>)}
-      </div></section>)}
-      {!!title.collection?.items?.length && (<section>
-        <h2>{title.collection.name ? `Franquia: ${title.collection.name}` : "Continuidade"}</h2>
-        <p className="muted small">Os outros filmes dessa franquia, em ordem de lançamento.</p>
-        <TitleGrid items={title.collection.items} small />
-      </section>)}
-      {!!title.similar?.length && (<section><h2>Parecidos com esse</h2>
-        <TitleGrid items={title.similar} small />
-      </section>)}
       {mediaType === "TV" && title.seasons?.length > 0 && (
         <section aria-label="Temporadas e episódios">
           <h2>Temporadas</h2>
@@ -335,6 +307,35 @@ export default function TitlePage() {
           })}
         </section>
       )}
+
+      <section aria-label="Onde assistir no Brasil">
+        <h2>Onde assistir no Brasil</h2>
+        {hasProviders ? (
+          <>
+            <ProviderGroup title="Assinatura" providers={providers!.flatrate} />
+            <ProviderGroup title="Grátis" providers={[...(providers!.free || []), ...(providers!.ads || [])]} />
+            <ProviderGroup title="Aluguel" providers={providers!.rent} />
+            <ProviderGroup title="Compra" providers={providers!.buy} />
+            {providers!.link && <p className="small"><a href={providers!.link} target="_blank" rel="noreferrer" style={{ color: "var(--accent2)", fontWeight: 600 }}>Ver disponibilidade completa ↗</a></p>}
+          </>
+        ) : (
+          <p className="muted">Sem plataforma oficial confirmada no Brasil no momento.</p>
+        )}
+        <p className="muted small">Dados de disponibilidade: JustWatch.</p>
+      </section>
+
+      {title.trailerUrl && <p><a className="btn btn-primary" href={title.trailerUrl} target="_blank" rel="noreferrer">▶ Ver trailer</a></p>}
+      {!!title.cast?.length && (<section><h2>Elenco</h2><div className="actions">
+        {title.cast.map((c, i) => <span key={i} className="badge">{c.name}{c.character ? ` · ${c.character}` : ""}</span>)}
+      </div></section>)}
+      {!!title.collection?.items?.length && (<section>
+        <h2>{title.collection.name ? `Franquia: ${title.collection.name}` : "Continuidade"}</h2>
+        <p className="muted small">Os outros filmes dessa franquia, em ordem de lançamento.</p>
+        <TitleGrid items={title.collection.items} small />
+      </section>)}
+      {!!title.similar?.length && (<section><h2>Parecidos com esse</h2>
+        <TitleGrid items={title.similar} small />
+      </section>)}
     </>
   );
 }
