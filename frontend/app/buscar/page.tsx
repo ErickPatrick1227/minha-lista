@@ -13,6 +13,7 @@ const FILTERS: { value: Category | ""; label: string }[] = [
 export default function BuscarPage() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<Category | "">("");
+  const [sort, setSort] = useState<"relevancia" | "antigos" | "novos">("relevancia");
   const [results, setResults] = useState<CatalogItem[] | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -22,9 +23,10 @@ export default function BuscarPage() {
     const saved = sessionStorage.getItem("busca");
     if (saved) {
       try {
-        const { q, c } = JSON.parse(saved);
+        const { q, c, s: so } = JSON.parse(saved);
         if (q) setQuery(q);
         if (c) setCategory(c);
+        if (so) setSort(so);
       } catch {}
     }
   }, []);
@@ -32,8 +34,8 @@ export default function BuscarPage() {
   const restored = useRef(false);
   useEffect(() => {
     if (!restored.current) { restored.current = true; return; }
-    sessionStorage.setItem("busca", JSON.stringify({ q: query, c: category }));
-  }, [query, category]);
+    sessionStorage.setItem("busca", JSON.stringify({ q: query, c: category, s: sort }));
+  }, [query, category, sort]);
 
   useEffect(() => {
     const q = query.trim();
@@ -66,13 +68,26 @@ export default function BuscarPage() {
         ))}
       </div>
 
+      {results && results.length > 1 && (
+        <div className="chips" role="tablist" aria-label="Ordenar resultados">
+          {([["relevancia", "Relevância"], ["antigos", "Ordem cronológica"], ["novos", "Mais recentes"]] as const).map(([v, label]) => (
+            <button key={v} role="tab" aria-selected={sort === v}
+              className={`chip ${sort === v ? "chip-active" : ""}`}
+              onClick={() => setSort(v)}>{label}</button>
+          ))}
+        </div>
+      )}
       {!query.trim() && <Suggestions title="Sugestões para começar" category={category} />}
       {loading && <Loading text="Buscando…" />}
       {!loading && error && <ErrorState message={error} />}
       {!loading && !error && results && results.length === 0 && (
         <EmptyState title="Nada encontrado" text={`Não achamos nada para “${query.trim()}”${category ? " nessa categoria" : ""}. Confira a escrita ou tente outro filtro.`} />
       )}
-      {!loading && results && results.length > 0 && <TitleGrid items={results} />}
+      {!loading && results && results.length > 0 && <TitleGrid items={sort === "relevancia" ? results : [...results].sort((a, b) => {
+        const ya = a.year ?? (sort === "antigos" ? 9999 : 0);
+        const yb = b.year ?? (sort === "antigos" ? 9999 : 0);
+        return sort === "antigos" ? ya - yb : yb - ya;
+      })} />}
     </>
   );
 }
