@@ -115,7 +115,7 @@ h2{font-size:1.2rem;margin:1.4em 0 .6em}
 .episode{display:flex;gap:12px;padding:12px 16px;border-top:1px solid var(--border);align-items:flex-start}
 .episode input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent);flex:0 0 auto;margin-top:2px}
 .episode img{width:96px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;flex:0 0 96px;background:var(--surface2)}
-@media(max-width:560px){.episode img{display:none}}
+@media(max-width:560px){.episode img{width:76px;flex-basis:76px}}
 .episode-watched .ep-name{color:var(--muted)}
 
 /* em breve */
